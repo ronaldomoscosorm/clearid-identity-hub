@@ -23,6 +23,7 @@ import {
   Database,
   Wrench,
   ClipboardList,
+  Clock,
   DoorOpen,
   LayoutGrid,
   BriefcaseBusiness,
@@ -160,6 +161,7 @@ const NAV: NavEntry[] = [
     items: [
       { to: "/relatorios-pessoas", icon: Users, key: "nav.relatorios-pessoas" },
       { to: "/relatorios-eventos", icon: DoorOpen, key: "nav.relatorios-eventos" },
+      { to: "/relatorios-permanencia", icon: Clock, key: "nav.relatorios-permanencia" },
     ],
   },
   {

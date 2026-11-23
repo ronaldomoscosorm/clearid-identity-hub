@@ -11,7 +11,7 @@
 // do `argusFetch`. Falhas de rede nunca quebram a UI — apenas logam e propagam
 // quando o chamador quiser tratar.
 import { supabase } from "@/integrations/supabase/client";
-import { getConfig, saveConfig } from "./argus-env";
+import { BASE_URL_LOCKED, getConfig, saveConfig } from "./argus-env";
 import { saveBranding, applyBranding } from "./branding";
 import { getAccountId, setAccountId } from "./argus-client";
 
@@ -28,7 +28,8 @@ export async function pushSettings(): Promise<void> {
   const cfg = getConfig();
   const row = {
     user_id: userId,
-    argus_base_url: cfg.baseUrl,
+    // URL fixada no build: não sobrescreve a linha compartilhada com outro ambiente.
+    ...(BASE_URL_LOCKED ? {} : { argus_base_url: cfg.baseUrl }),
     argus_api_key: cfg.apiKey || null,
     account_id: getAccountId() ?? null,
   };

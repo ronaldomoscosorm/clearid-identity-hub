@@ -1,8 +1,11 @@
 // Cliente da página pública de atualização de foto (/foto/:token).
 // NÃO envia auth nem header de ambiente (o backend usa o ambiente do token).
-const API_BASE =
-  ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "https://argusclearidapi.rmtecho.com.br")
-    .replace(/\/+$/, "");
+// Mesma variável do restante do app (VITE_ARGUS_API_BASE_URL); VITE_API_BASE_URL é o nome antigo.
+const API_BASE = (
+  (import.meta.env.VITE_ARGUS_API_BASE_URL as string | undefined) ??
+  (import.meta.env.VITE_API_BASE_URL as string | undefined) ??
+  "https://argusclearid.portalargus.com.br"
+).replace(/\/+$/, "");
 
 export type PhotoUpdateInfo = {
   displayName: string;

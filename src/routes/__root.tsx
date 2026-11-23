@@ -86,6 +86,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "google", content: "notranslate" },
       { title: "Argus ClearID — Console R&M" },
       { name: "description", content: "Console de integração R&M com o Genetec ClearID." },
       { name: "author", content: "R&M" },
@@ -110,7 +111,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    // translate="no": o tradutor automático do navegador troca os nós de texto e
+    // derruba o React (removeChild) quando a tela atualiza, p.ex. ao filtrar.
+    <html lang="pt-BR" translate="no" className="notranslate">
       <head>
         <HeadContent />
       </head>

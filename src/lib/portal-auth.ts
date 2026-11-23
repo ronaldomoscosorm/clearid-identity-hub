@@ -2,9 +2,9 @@
  * Integração com o Portal Argus (ArthosMFA) via SSO por cookie compartilhado.
  *
  * Fluxo:
- * 1. Usuário faz login no Portal Argus (https://portal.rmtecho.com.br).
+ * 1. Usuário faz login no Portal Argus (https://portalargus.com.br).
  * 2. Portal seta cookie HttpOnly `rmtecho_token` no domínio `.rmtecho.com.br`.
- * 3. Este frontend (clearid.rmtecho.com.br) e o backend (argusclearidapi.rmtecho.com.br)
+ * 3. Este frontend (clearid.portalargus.com.br) e o backend (argusclearid.portalargus.com.br)
  *    recebem o cookie automaticamente em toda requisição same-site.
  * 4. Frontend não precisa ler o token — apenas envia `credentials: 'include'` nos fetch.
  * 5. Backend valida o JWT (Issuer=ArthosMFA, Audience=ArthosMFAClient) e aplica as
@@ -19,13 +19,13 @@ const COOKIE_NAME = "rmtecho_token";
 
 /**
  * URL absoluta do login do Portal Argus, configurável via env.
- * Em prod: https://portal.rmtecho.com.br/login
+ * Em prod: https://portalargus.com.br/login
  * Em dev:  http://localhost:5173/login  (ou o que estiver no .env)
  */
 export function getPortalArgusLoginUrl(returnUrl?: string): string {
   const base =
     (import.meta.env.VITE_PORTAL_ARGUS_LOGIN_URL as string | undefined) ??
-    "https://portal.rmtecho.com.br/login";
+    "https://portalargus.com.br/login";
 
   const url = new URL(base);
   if (returnUrl) {
@@ -59,7 +59,7 @@ export function getPortalArgusLogoutUrl(returnUrl?: string): string {
   const loginUrl = new URL(getPortalArgusLoginUrl());
   const dest =
     returnUrl ??
-    (typeof window !== "undefined" ? window.location.origin : "https://clearid.rmtecho.com.br");
+    (typeof window !== "undefined" ? window.location.origin : "https://clearid.portalargus.com.br");
   const url = new URL("/logout", loginUrl.origin);
   url.searchParams.set("returnUrl", dest);
   return url.toString();

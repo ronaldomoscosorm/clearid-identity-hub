@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getConfig, saveConfig, type ArgusEnvConfig } from "@/lib/argus-env";
+import { BASE_URL_LOCKED, getConfig, saveConfig, type ArgusEnvConfig } from "@/lib/argus-env";
 import {
   argusApi,
   getConfiguredSiteId,
@@ -202,6 +202,7 @@ function Settings() {
               id="baseUrl"
               value={cfg.baseUrl}
               onChange={(e) => setCfg({ ...cfg, baseUrl: e.target.value })}
+              disabled={BASE_URL_LOCKED}
               placeholder="https://argusclearid.rm.local"
             />
           </div>

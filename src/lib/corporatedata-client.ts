@@ -1,4 +1,4 @@
-// Cliente do CorporateData (corporatedata.rmtecho.com.br) — catálogo corporativo
+// Cliente do CorporateData (corporate.portalargus.com.br) — catálogo corporativo
 // de clientes/sites, fonte de verdade da LISTA de sites exibida no ClearID.
 //
 // O CorporateData espelha os sites do ClearID (sync) e tem um campo `scope`
@@ -12,7 +12,7 @@ import { getSsoToken } from "./sso-token";
 
 const CORPORATEDATA_BASE =
   (import.meta.env.VITE_CORPORATEDATA_API_URL as string | undefined)?.replace(/\/+$/, "") ??
-  "https://corporatedata.rmtecho.com.br";
+  "https://corporate.portalargus.com.br";
 
 /** Cliente/tenant do catálogo corporativo (`ClienteDto` do CorporateData). */
 export interface CorporateCliente {

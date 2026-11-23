@@ -49,7 +49,7 @@ interface ApiEnvelope<T> {
 // ---------- Config ----------
 export const PORTAL_BASE =
   (import.meta.env.VITE_PORTAL_ARGUS_API_URL as string | undefined) ??
-  "https://portal.rmtecho.com.br/api";
+  "https://portalmfa.portalargus.com.br/api";
 
 // ---------- Perfil de acesso (fonte de verdade: Portal /api/me) ----------
 /**

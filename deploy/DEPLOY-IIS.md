@@ -55,7 +55,7 @@ Teste local no servidor: `http://localhost:3000/identities` deve responder.
 1. Instale os módulos **URL Rewrite** e **Application Request Routing (ARR)**.
 2. No IIS Manager (nó do servidor) → **Application Request Routing Cache** →
    *Server Proxy Settings* → marque **Enable proxy**.
-3. Crie o **site** no IIS com o domínio (`clearid.rmtecho.com.br`) e o certificado
+3. Crie o **site** no IIS com o domínio (`clearid.portalargus.com.br`) e o certificado
    SSL. Aponte a pasta física para uma pasta vazia contendo apenas o
    [`web.config`](./web.config) deste diretório (copie-o para a raiz do site).
 4. O `web.config` já repassa tudo para `http://localhost:3000`. Ajuste a porta se

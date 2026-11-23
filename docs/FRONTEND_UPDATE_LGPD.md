@@ -77,7 +77,7 @@ Postgres pode reclamar do `first_name NOT NULL`.
 
 ## 5. Checklist de smoke test (10 min)
 
-Abrir `clearid.rmtecho.com.br` em cada perfil (Vylor, Corteva, RM) e validar:
+Abrir `clearid.portalargus.com.br` em cada perfil (Vylor, Corteva, RM) e validar:
 
 ### Listagem `/identities/`
 - [ ] Nomes, e-mails e cargos aparecem (**vindos do ClearID**, não do Supabase)

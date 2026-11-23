@@ -27,6 +27,7 @@ import { Route as AuthenticatedImportarEventosRouteImport } from './routes/_auth
 import { Route as AuthenticatedLayoutFormularioRouteImport } from './routes/_authenticated/layout-formulario'
 import { Route as AuthenticatedRegrasRouteImport } from './routes/_authenticated/regras'
 import { Route as AuthenticatedRelatoriosEventosRouteImport } from './routes/_authenticated/relatorios-eventos'
+import { Route as AuthenticatedRelatoriosPermanenciaRouteImport } from './routes/_authenticated/relatorios-permanencia'
 import { Route as AuthenticatedRelatoriosPessoasRouteImport } from './routes/_authenticated/relatorios-pessoas'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedSitesEmployerRouteImport } from './routes/_authenticated/sites-employer'
@@ -141,6 +142,12 @@ const AuthenticatedRelatoriosEventosRoute =
     path: '/relatorios-eventos',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedRelatoriosPermanenciaRoute =
+  AuthenticatedRelatoriosPermanenciaRouteImport.update({
+    id: '/relatorios-permanencia',
+    path: '/relatorios-permanencia',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedRelatoriosPessoasRoute =
   AuthenticatedRelatoriosPessoasRouteImport.update({
     id: '/relatorios-pessoas',
@@ -247,6 +254,7 @@ export interface FileRoutesByFullPath {
   '/layout-formulario': typeof AuthenticatedLayoutFormularioRoute
   '/regras': typeof AuthenticatedRegrasRoute
   '/relatorios-eventos': typeof AuthenticatedRelatoriosEventosRoute
+  '/relatorios-permanencia': typeof AuthenticatedRelatoriosPermanenciaRoute
   '/relatorios-pessoas': typeof AuthenticatedRelatoriosPessoasRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/sites-employer': typeof AuthenticatedSitesEmployerRoute
@@ -279,6 +287,7 @@ export interface FileRoutesByTo {
   '/layout-formulario': typeof AuthenticatedLayoutFormularioRoute
   '/regras': typeof AuthenticatedRegrasRoute
   '/relatorios-eventos': typeof AuthenticatedRelatoriosEventosRoute
+  '/relatorios-permanencia': typeof AuthenticatedRelatoriosPermanenciaRoute
   '/relatorios-pessoas': typeof AuthenticatedRelatoriosPessoasRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/sites-employer': typeof AuthenticatedSitesEmployerRoute
@@ -315,6 +324,7 @@ export interface FileRoutesById {
   '/_authenticated/layout-formulario': typeof AuthenticatedLayoutFormularioRoute
   '/_authenticated/regras': typeof AuthenticatedRegrasRoute
   '/_authenticated/relatorios-eventos': typeof AuthenticatedRelatoriosEventosRoute
+  '/_authenticated/relatorios-permanencia': typeof AuthenticatedRelatoriosPermanenciaRoute
   '/_authenticated/relatorios-pessoas': typeof AuthenticatedRelatoriosPessoasRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/sites-employer': typeof AuthenticatedSitesEmployerRoute
@@ -351,6 +361,7 @@ export interface FileRouteTypes {
     | '/layout-formulario'
     | '/regras'
     | '/relatorios-eventos'
+    | '/relatorios-permanencia'
     | '/relatorios-pessoas'
     | '/settings'
     | '/sites-employer'
@@ -383,6 +394,7 @@ export interface FileRouteTypes {
     | '/layout-formulario'
     | '/regras'
     | '/relatorios-eventos'
+    | '/relatorios-permanencia'
     | '/relatorios-pessoas'
     | '/settings'
     | '/sites-employer'
@@ -418,6 +430,7 @@ export interface FileRouteTypes {
     | '/_authenticated/layout-formulario'
     | '/_authenticated/regras'
     | '/_authenticated/relatorios-eventos'
+    | '/_authenticated/relatorios-permanencia'
     | '/_authenticated/relatorios-pessoas'
     | '/_authenticated/settings'
     | '/_authenticated/sites-employer'
@@ -567,6 +580,13 @@ declare module '@tanstack/react-router' {
       path: '/relatorios-eventos'
       fullPath: '/relatorios-eventos'
       preLoaderRoute: typeof AuthenticatedRelatoriosEventosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/relatorios-permanencia': {
+      id: '/_authenticated/relatorios-permanencia'
+      path: '/relatorios-permanencia'
+      fullPath: '/relatorios-permanencia'
+      preLoaderRoute: typeof AuthenticatedRelatoriosPermanenciaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/relatorios-pessoas': {
@@ -729,6 +749,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedLayoutFormularioRoute: typeof AuthenticatedLayoutFormularioRoute
   AuthenticatedRegrasRoute: typeof AuthenticatedRegrasRoute
   AuthenticatedRelatoriosEventosRoute: typeof AuthenticatedRelatoriosEventosRoute
+  AuthenticatedRelatoriosPermanenciaRoute: typeof AuthenticatedRelatoriosPermanenciaRoute
   AuthenticatedRelatoriosPessoasRoute: typeof AuthenticatedRelatoriosPessoasRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSitesEmployerRoute: typeof AuthenticatedSitesEmployerRoute
@@ -759,6 +780,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedLayoutFormularioRoute: AuthenticatedLayoutFormularioRoute,
   AuthenticatedRegrasRoute: AuthenticatedRegrasRoute,
   AuthenticatedRelatoriosEventosRoute: AuthenticatedRelatoriosEventosRoute,
+  AuthenticatedRelatoriosPermanenciaRoute:
+    AuthenticatedRelatoriosPermanenciaRoute,
   AuthenticatedRelatoriosPessoasRoute: AuthenticatedRelatoriosPessoasRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSitesEmployerRoute: AuthenticatedSitesEmployerRoute,

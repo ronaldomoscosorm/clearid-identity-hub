@@ -55,9 +55,9 @@ Guia da integração **SSO por cookie compartilhado** do Portal Argus (ArthosMFA
  * Integração com o Portal Argus (ArthosMFA) via SSO por cookie compartilhado.
  *
  * Fluxo:
- * 1. Usuário faz login no Portal Argus (https://portal.rmtecho.com.br).
+ * 1. Usuário faz login no Portal Argus (https://portalargus.com.br).
  * 2. Portal seta cookie HttpOnly `rmtecho_token` no domínio `.rmtecho.com.br`.
- * 3. Este frontend (clearid.rmtecho.com.br) e o backend (argusclearidapi.rmtecho.com.br)
+ * 3. Este frontend (clearid.portalargus.com.br) e o backend (argusclearid.portalargus.com.br)
  *    recebem o cookie automaticamente em toda requisição same-site.
  * 4. Frontend não precisa ler o token — apenas envia `credentials: 'include'` nos fetch.
  * 5. Backend valida o JWT (Issuer=ArthosMFA, Audience=ArthosMFAClient) e aplica as
@@ -72,13 +72,13 @@ const COOKIE_NAME = "rmtecho_token";
 
 /**
  * URL absoluta do login do Portal Argus, configurável via env.
- * Em prod: https://portal.rmtecho.com.br/login
+ * Em prod: https://portalargus.com.br/login
  * Em dev:  http://localhost:5100/login  (ou o que estiver no .env)
  */
 export function getPortalArgusLoginUrl(returnUrl?: string): string {
   const base =
     (import.meta.env.VITE_PORTAL_ARGUS_LOGIN_URL as string | undefined) ??
-    "https://portal.rmtecho.com.br/login";
+    "https://portalargus.com.br/login";
 
   const url = new URL(base);
   if (returnUrl) {
@@ -288,9 +288,9 @@ Adicionar **no topo** do `.env.example`:
 
 ```bash
 # Portal Argus (ArthosMFA) — SSO por cookie compartilhado .rmtecho.com.br
-VITE_PORTAL_ARGUS_LOGIN_URL="https://portal.rmtecho.com.br/login"
+VITE_PORTAL_ARGUS_LOGIN_URL="https://portalargus.com.br/login"
 # (Opcional) Base da API do Portal Argus para /access-profiles/{id}/operations.
-# VITE_PORTAL_ARGUS_API_URL="https://portal.rmtecho.com.br/api"
+# VITE_PORTAL_ARGUS_API_URL="https://portalmfa.portalargus.com.br/api"
 ```
 
 **Manter todo o bloco Supabase existente** — inclusive `VITE_SUPABASE_APP_EMAIL` e `VITE_SUPABASE_APP_PASSWORD`. Eles seguem sendo necessários para a **sessão técnica** que abre o Supabase para leitura/escrita de DADOS (branding, settings, etc.).
@@ -417,7 +417,7 @@ Policies aplicadas nos endpoints do backend:
 
 1. **Portal Argus** → login com usuário que tem `argus:Administrador`.
 2. **DevTools** → Application → Cookies → verificar `rmtecho_token` no domínio `.rmtecho.com.br`.
-3. **Abrir** `https://clearid.rmtecho.com.br/` → o cookie viaja.
+3. **Abrir** `https://clearid.portalargus.com.br/` → o cookie viaja.
 4. **Chamar** `GET /api/auth/me` (via UI ou DevTools) → deve retornar `{ username, apps: ["argus"], argusProfile: "Administrador" }`.
 5. **Chamar** endpoint protegido (ex.: `GET /api/sites`) → deve retornar 200.
 6. **Logout** no Portal Argus → cookie removido → próxima chamada retorna 401 → guard redireciona pro login.

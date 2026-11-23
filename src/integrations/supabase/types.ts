@@ -1161,6 +1161,35 @@ export type Database = {
         Args: { retain_days?: number }
         Returns: number
       }
+      access_presence_daily: {
+        Args: {
+          p_day_start?: string
+          p_from: string
+          p_person?: string
+          p_profile: string
+          p_site?: string
+          p_time_zone?: string
+          p_to: string
+        }
+        Returns: {
+          effective_duration: unknown
+          effective_hours: number | null
+          entries: number
+          exits: number
+          external_id: string | null
+          first_entry_at: string | null
+          full_name: string | null
+          identity_id: string | null
+          last_exit_at: string | null
+          person_key: string
+          site_name: string | null
+          total_duration: unknown
+          total_hours: number | null
+          unpaired_entries: number
+          unpaired_exits: number
+          work_date: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

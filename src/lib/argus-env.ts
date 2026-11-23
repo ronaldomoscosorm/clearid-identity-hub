@@ -22,9 +22,16 @@ const DEFAULT: ArgusEnvConfig = {
   // Um override salvo em localStorage (tela de Configurações) tem precedência.
   baseUrl:
     (import.meta.env.VITE_ARGUS_API_BASE_URL as string | undefined)?.replace(/\/+$/, "") ??
-    "https://argusclearidapi.rmtecho.com.br",
+    "https://argusclearid.portalargus.com.br",
   apiKey: "",
 };
+
+/**
+ * Fixa a URL da API no valor do build (VITE_ARGUS_API_BASE_URL_LOCKED=true).
+ * Para ambientes que compartilham o Supabase com outro (ex.: testes x produção):
+ * a URL salva no navegador ou na tabela `settings` deixa de ter precedência.
+ */
+export const BASE_URL_LOCKED = import.meta.env.VITE_ARGUS_API_BASE_URL_LOCKED === "true";
 
 function isBrowser() {
   return typeof window !== "undefined";
@@ -36,7 +43,8 @@ export function getConfig(): ArgusEnvConfig {
     const raw = localStorage.getItem(CFG_KEY);
     if (!raw) return DEFAULT;
     const parsed = JSON.parse(raw) as Partial<ArgusEnvConfig>;
-    return { ...DEFAULT, ...parsed };
+    const merged = { ...DEFAULT, ...parsed };
+    return BASE_URL_LOCKED ? { ...merged, baseUrl: DEFAULT.baseUrl } : merged;
   } catch {
     return DEFAULT;
   }
