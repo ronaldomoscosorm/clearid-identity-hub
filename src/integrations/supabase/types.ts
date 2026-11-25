@@ -1136,6 +1136,7 @@ export type Database = {
           external_id: string | null
           first_name: string | null
           full_name: string | null
+          full_name_search: string | null
           home_site_id: string | null
           home_site_name: string | null
           id: number | null

@@ -22,6 +22,7 @@ import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useUserScope } from "@/lib/user-scope";
 import { CheckList } from "@/components/CheckList";
+import { normalizeForSearch } from "@/lib/text-search";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -146,7 +147,7 @@ function buildQuery(profile: string, f: EventFilters) {
   if (f.areas.length) q = q.in("area_name", f.areas);
   if (f.sites.length) q = q.in("home_site_name", f.sites);
   if (f.events.length) q = q.in("event_name", f.events);
-  if (f.name) q = q.ilike("full_name", likeTerm(f.name));
+  if (f.name) q = q.ilike("full_name_search", likeTerm(normalizeForSearch(f.name)));
   if (f.identityId) q = q.eq("identity_id", f.identityId);
   if (f.externalId) q = q.ilike("external_id", likeTerm(f.externalId));
   const { key, asc } = f.sort;
