@@ -60,6 +60,7 @@ type SortKey =
   | "side"
   | "full_name"
   | "external_id"
+  | "company_name"
   | "home_site_name"
   | "area_name";
 
@@ -77,6 +78,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "side", label: "reportEvents.col.side" },
   { key: "full_name", label: "reportEvents.col.person" },
   { key: "external_id", label: "reportEvents.col.externalId" },
+  { key: "company_name", label: "reportEvents.col.company" },
   { key: "home_site_name", label: "reportEvents.col.site" },
   { key: "area_name", label: "reportEvents.col.area" },
 ];
@@ -375,6 +377,7 @@ function AccessEventsReportPage() {
       [t("reportEvents.col.side")]: e.side ?? "",
       [t("reportEvents.col.person")]: e.full_name ?? "",
       [t("reportEvents.col.externalId")]: e.external_id ?? "",
+      [t("reportEvents.col.company")]: e.company_name ?? "",
       [t("reportEvents.col.identityId")]: e.identity_id ?? "",
       [t("reportEvents.col.credential")]: e.credential ?? "",
       [t("reportEvents.col.site")]: e.home_site_name ?? "",
@@ -744,6 +747,7 @@ function AccessEventsReportPage() {
                           <TableCell className="font-mono text-xs">
                             {e.external_id ?? "—"}
                           </TableCell>
+                          <TableCell>{e.company_name ?? "—"}</TableCell>
                           <TableCell>{e.home_site_name ?? "—"}</TableCell>
                           <TableCell>{e.area_name ?? "—"}</TableCell>
                         </TableRow>

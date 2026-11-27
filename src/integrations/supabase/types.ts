@@ -1125,6 +1125,7 @@ export type Database = {
       access_events_view: {
         Row: {
           area_name: string | null
+          company_name: string | null
           created_at: string | null
           credential: string | null
           credential_code: string | null
@@ -1173,6 +1174,7 @@ export type Database = {
           p_to: string
         }
         Returns: {
+          company_name: string | null
           effective_duration: unknown
           effective_hours: number | null
           entries: number
@@ -1180,6 +1182,7 @@ export type Database = {
           external_id: string | null
           first_entry_at: string | null
           full_name: string | null
+          full_name_search: string | null
           identity_id: string | null
           last_exit_at: string | null
           person_key: string

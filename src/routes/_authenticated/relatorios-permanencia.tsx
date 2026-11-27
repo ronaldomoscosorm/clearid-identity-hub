@@ -8,6 +8,7 @@ import { argusApi, useActiveProfile } from "@/lib/argus-client";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { useT } from "@/lib/i18n";
+import { normalizeForSearch } from "@/lib/text-search";
 import { cn } from "@/lib/utils";
 import { useUserScope } from "@/lib/user-scope";
 import { Button } from "@/components/ui/button";
@@ -98,7 +99,7 @@ function buildQuery(profile: string, f: PresenceFilters) {
     { count: "exact" },
   );
   if (f.sites.length) q = q.in("site_name", f.sites);
-  if (f.name) q = q.ilike("full_name", likeTerm(f.name));
+  if (f.name) q = q.ilike("full_name_search", likeTerm(normalizeForSearch(f.name)));
   if (f.externalId) q = q.ilike("external_id", likeTerm(f.externalId));
   return q.order("work_date").order("site_name").order("full_name").order("person_key");
 }
@@ -231,6 +232,7 @@ function PresenceReportPage() {
       [t("reportPresence.col.site")]: r.site_name ?? "",
       [t("reportPresence.col.person")]: r.full_name ?? "",
       [t("reportPresence.col.externalId")]: r.external_id ?? "",
+      [t("reportPresence.col.company")]: r.company_name ?? "",
       [t("reportPresence.col.identityId")]: r.identity_id ?? "",
       [t("reportPresence.col.firstEntry")]: r.first_entry_at
         ? new Date(r.first_entry_at).toLocaleString(lang)
@@ -467,6 +469,7 @@ function PresenceReportPage() {
                         <TableHead>{t("reportPresence.col.site")}</TableHead>
                         <TableHead>{t("reportPresence.col.person")}</TableHead>
                         <TableHead>{t("reportPresence.col.externalId")}</TableHead>
+                        <TableHead>{t("reportPresence.col.company")}</TableHead>
                         <TableHead>{t("reportPresence.col.firstEntry")}</TableHead>
                         <TableHead>{t("reportPresence.col.lastExit")}</TableHead>
                         <TableHead className="text-right">
@@ -490,6 +493,7 @@ function PresenceReportPage() {
                             <TableCell className="font-mono text-xs">
                               {r.external_id ?? "—"}
                             </TableCell>
+                            <TableCell>{r.company_name ?? "—"}</TableCell>
                             <TableCell className="whitespace-nowrap">
                               {r.first_entry_at
                                 ? fmtMoment(r.first_entry_at, r.work_date)
