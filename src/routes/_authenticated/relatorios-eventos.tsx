@@ -51,6 +51,20 @@ export const Route = createFileRoute("/_authenticated/relatorios-eventos")({
 
 type FileType = "json" | "csv" | "xlsx";
 type AccessEventRow = Database["public"]["Views"]["access_events_view"]["Row"];
+/** Colunas lidas na exportação; id e data/hora nunca são nulos na tabela de eventos. */
+type ExportEventRow = Pick<
+  AccessEventRow,
+  | "event_name"
+  | "door"
+  | "side"
+  | "full_name"
+  | "external_id"
+  | "company_name"
+  | "identity_id"
+  | "credential"
+  | "home_site_name"
+  | "area_name"
+> & { id: number; event_timestamp: string };
 
 /** Colunas da view pelas quais o relatório pode ser ordenado (ordenação feita no servidor). */
 type SortKey =
@@ -119,7 +133,12 @@ interface EventCatalog {
 const ALL = "__all__";
 
 const PAGE_SIZE = 50;
-const EXPORT_MAX = 10_000;
+/** Linhas pedidas por requisição na exportação (o servidor pode devolver menos). */
+const EXPORT_BATCH = 5_000;
+/** Máximo de linhas de dados em uma planilha do Excel (1.048.576 menos o cabeçalho). */
+const XLSX_MAX_ROWS = 1_048_575;
+const EXPORT_COLUMNS =
+  "id,event_timestamp,event_name,door,side,full_name,external_id,company_name,identity_id,credential,home_site_name,area_name";
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Data local no formato aceito por <input type="datetime-local"> (sem segundos). */
@@ -139,10 +158,10 @@ function likeTerm(s: string): string {
   return `%${s.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 }
 
-function buildQuery(profile: string, f: EventFilters) {
+function filteredQuery(profile: string, f: EventFilters, columns: string, withCount: boolean) {
   let q = supabase
     .from("access_events_view")
-    .select("*", { count: "exact" })
+    .select(columns, withCount ? { count: "exact" } : undefined)
     .eq("profile", profile)
     .gte("event_timestamp", f.from)
     .lte("event_timestamp", f.to);
@@ -152,10 +171,14 @@ function buildQuery(profile: string, f: EventFilters) {
   if (f.name) q = q.ilike("full_name_search", likeTerm(normalizeForSearch(f.name)));
   if (f.identityId) q = q.eq("identity_id", f.identityId);
   if (f.externalId) q = q.ilike("external_id", likeTerm(f.externalId));
+  return q;
+}
+
+function buildQuery(profile: string, f: EventFilters) {
   const { key, asc } = f.sort;
-  q = q.order(key, { ascending: asc, nullsFirst: false });
+  let q = filteredQuery(profile, f, "*", true).order(key, { ascending: asc, nullsFirst: false });
   if (key !== "event_timestamp") q = q.order("event_timestamp", { ascending: asc });
-  return q.order("id", { ascending: asc });
+  return q.order("id", { ascending: asc }).returns<AccessEventRow[]>();
 }
 
 async function searchEvents(
@@ -170,10 +193,52 @@ async function searchEvents(
   return { items: data ?? [], page, pageSize, total: count ?? 0, from: f.from, to: f.to };
 }
 
-async function fetchAllEvents(profile: string, f: EventFilters): Promise<AccessEventRow[]> {
-  const { data, error } = await buildQuery(profile, f).range(0, EXPORT_MAX - 1);
-  if (error) throw new Error(error.message);
-  return data ?? [];
+/**
+ * Lê todos os eventos do filtro, sem teto: cada lote continua a partir do último evento
+ * lido (data/hora + id), então o custo não cresce com o tamanho do período.
+ */
+async function fetchAllEvents(
+  profile: string,
+  f: EventFilters,
+  onProgress: (done: number, total: number) => void,
+): Promise<ExportEventRow[]> {
+  const { key, asc } = f.sort;
+  const op = asc ? "gt" : "lt";
+  const all: ExportEventRow[] = [];
+  let total = 0;
+  for (;;) {
+    const first = all.length === 0;
+    let q = filteredQuery(profile, f, EXPORT_COLUMNS, first);
+    const last = all[all.length - 1];
+    if (last) {
+      const ts = last.event_timestamp;
+      q = (asc ? q.gte("event_timestamp", ts) : q.lte("event_timestamp", ts)).or(
+        `event_timestamp.${op}."${ts}",id.${op}.${last.id}`,
+      );
+    }
+    const { data, error, count } = await q
+      .order("event_timestamp", { ascending: asc })
+      .order("id", { ascending: asc })
+      .limit(EXPORT_BATCH)
+      .returns<ExportEventRow[]>();
+    if (error) throw new Error(error.message);
+    if (first) total = count ?? 0;
+    if (!data?.length) break;
+    all.push(...data);
+    onProgress(all.length, Math.max(total, all.length));
+  }
+  if (key !== "event_timestamp") {
+    // Mesma ordem da tela: coluna escolhida (vazios por último) e, no empate, data/hora.
+    const collator = new Intl.Collator(undefined, { numeric: true });
+    const dir = asc ? 1 : -1;
+    all.sort((a, b) => {
+      const x = a[key];
+      const y = b[key];
+      if (x == null || y == null) return x == null ? (y == null ? 0 : 1) : -1;
+      return dir * collator.compare(x, y);
+    });
+  }
+  return all;
 }
 
 function AccessEventsReportPage() {
@@ -367,9 +432,29 @@ function AccessEventsReportPage() {
   const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString(lang) : "—");
 
   const exportRows = async (f: EventFilters, format: "csv" | "xlsx") => {
-    const rows = await fetchAllEvents(activeProfile, f);
-    if (rows.length >= EXPORT_MAX)
-      toast.warning(t("reportEvents.exportLimit", { max: EXPORT_MAX }));
+    const progress = toast.loading(t("reportEvents.exporting", { done: 0, total: "…" }));
+    let rows: ExportEventRow[];
+    try {
+      rows = await fetchAllEvents(activeProfile, f, (done, total) => {
+        // Falha no primeiro lote, antes de baixar o que não caberia na planilha.
+        if (format === "xlsx" && total > XLSX_MAX_ROWS)
+          throw new Error(
+            t("reportEvents.xlsxLimit", {
+              count: total.toLocaleString(lang),
+              max: XLSX_MAX_ROWS.toLocaleString(lang),
+            }),
+          );
+        toast.loading(
+          t("reportEvents.exporting", {
+            done: done.toLocaleString(lang),
+            total: total.toLocaleString(lang),
+          }),
+          { id: progress },
+        );
+      });
+    } finally {
+      toast.dismiss(progress);
+    }
     const sheetRows = rows.map((e) => ({
       [t("reportEvents.col.timestamp")]: fmtDate(e.event_timestamp),
       [t("reportEvents.col.event")]: e.event_name ?? "",

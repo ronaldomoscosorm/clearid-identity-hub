@@ -65,7 +65,8 @@ interface PresenceResult {
 const ALL = "__all__";
 
 const PAGE_SIZE = 50;
-const EXPORT_MAX = 10_000;
+/** Linhas pedidas por requisição na exportação (o servidor pode devolver menos). */
+const EXPORT_BATCH = 5_000;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -116,10 +117,26 @@ async function searchPresence(
   return { items: data ?? [], page, pageSize, total: count ?? 0, from: f.from, to: f.to };
 }
 
-async function fetchAllPresence(profile: string, f: PresenceFilters): Promise<PresenceRow[]> {
-  const { data, error } = await buildQuery(profile, f).range(0, EXPORT_MAX - 1);
-  if (error) throw new Error(error.message);
-  return data ?? [];
+/** Lê todas as linhas do filtro, sem teto, em lotes a partir da última linha lida. */
+async function fetchAllPresence(
+  profile: string,
+  f: PresenceFilters,
+  onProgress: (done: number, total: number) => void,
+): Promise<PresenceRow[]> {
+  const all: PresenceRow[] = [];
+  for (;;) {
+    const { data, error, count } = await buildQuery(profile, f).range(
+      all.length,
+      all.length + EXPORT_BATCH - 1,
+    );
+    if (error) throw new Error(error.message);
+    if (!data?.length) break;
+    all.push(...data);
+    const total = Math.max(count ?? 0, all.length);
+    onProgress(all.length, total);
+    if (all.length >= total) break;
+  }
+  return all;
 }
 
 function PresenceReportPage() {
@@ -223,9 +240,21 @@ function PresenceReportPage() {
   };
 
   const exportRows = async (f: PresenceFilters, format: "csv" | "xlsx") => {
-    const rows = await fetchAllPresence(activeProfile, f);
-    if (rows.length >= EXPORT_MAX)
-      toast.warning(t("reportPresence.exportLimit", { max: EXPORT_MAX }));
+    const progress = toast.loading(t("reportPresence.exporting", { done: 0, total: "…" }));
+    let rows: PresenceRow[];
+    try {
+      rows = await fetchAllPresence(activeProfile, f, (done, total) =>
+        toast.loading(
+          t("reportPresence.exporting", {
+            done: done.toLocaleString(lang),
+            total: total.toLocaleString(lang),
+          }),
+          { id: progress },
+        ),
+      );
+    } finally {
+      toast.dismiss(progress);
+    }
     const unknown = t("reportPresence.unknown");
     const sheetRows = rows.map((r) => ({
       [t("reportPresence.col.date")]: fmtDay(r.work_date),

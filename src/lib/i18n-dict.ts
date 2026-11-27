@@ -268,8 +268,7 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "reportPresence.empty": "Nenhum registro de permanência encontrado com os filtros informados.",
     "reportPresence.failed": "Falha ao consultar a permanência: {error}",
     "reportPresence.downloaded": "Download iniciado.",
-    "reportPresence.exportLimit":
-      "A exportação foi limitada a {max} linhas. Reduza o período ou filtre por site.",
+    "reportPresence.exporting": "Exportando permanência: {done} de {total}…",
     "reportPresence.invalidPeriod": "Informe um período válido (início anterior ao fim).",
     "reportPresence.noSites": "Você não tem sites liberados para este cliente.",
     "reportEvents.title": "Relatório de eventos de acesso",
@@ -323,8 +322,9 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "reportEvents.empty": "Nenhum evento encontrado com os filtros informados.",
     "reportEvents.failed": "Falha ao consultar os eventos: {error}",
     "reportEvents.downloaded": "Download iniciado.",
-    "reportEvents.exportLimit":
-      "A exportação é limitada a {max} eventos; reduza o período ou refine os filtros.",
+    "reportEvents.exporting": "Exportando eventos: {done} de {total}…",
+    "reportEvents.xlsxLimit":
+      "{count} eventos não cabem em uma planilha do Excel (máximo de {max} linhas). Exporte em CSV ou reduza o período.",
     "reportEvents.invalidPeriod": "Informe um período válido (início anterior ao fim).",
     "reportEvents.invalidIdentityId": "O Identity ID deve ser um GUID.",
     "reportEvents.import.title": "Importar eventos (relatório do Security Center)",
@@ -952,8 +952,7 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "reportPresence.empty": "No time on site records found with the given filters.",
     "reportPresence.failed": "Failed to query time on site: {error}",
     "reportPresence.downloaded": "Download started.",
-    "reportPresence.exportLimit":
-      "The export was limited to {max} rows. Narrow the period or filter by site.",
+    "reportPresence.exporting": "Exporting presence: {done} of {total}…",
     "reportPresence.invalidPeriod": "Enter a valid period (start before end).",
     "reportPresence.noSites": "You have no sites granted for this client.",
     "reportEvents.title": "Access events report",
@@ -1007,8 +1006,9 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "reportEvents.empty": "No events found with the given filters.",
     "reportEvents.failed": "Failed to query events: {error}",
     "reportEvents.downloaded": "Download started.",
-    "reportEvents.exportLimit":
-      "Export is limited to {max} events; narrow the period or refine the filters.",
+    "reportEvents.exporting": "Exporting events: {done} of {total}…",
+    "reportEvents.xlsxLimit":
+      "{count} events do not fit in one Excel sheet (maximum of {max} rows). Export as CSV or narrow the period.",
     "reportEvents.invalidPeriod": "Enter a valid period (start before end).",
     "reportEvents.invalidIdentityId": "Identity ID must be a GUID.",
     "reportEvents.import.title": "Import events (Security Center report)",
@@ -1633,8 +1633,7 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "reportPresence.empty": "No se encontraron registros de permanencia con los filtros indicados.",
     "reportPresence.failed": "Error al consultar la permanencia: {error}",
     "reportPresence.downloaded": "Descarga iniciada.",
-    "reportPresence.exportLimit":
-      "La exportación se limitó a {max} filas. Reduzca el período o filtre por sitio.",
+    "reportPresence.exporting": "Exportando permanencia: {done} de {total}…",
     "reportPresence.invalidPeriod": "Indique un período válido (inicio anterior al fin).",
     "reportPresence.noSites": "No tiene sitios habilitados para este cliente.",
     "reportEvents.title": "Informe de eventos de acceso",
@@ -1688,8 +1687,9 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "reportEvents.empty": "No se encontraron eventos con los filtros indicados.",
     "reportEvents.failed": "Error al consultar los eventos: {error}",
     "reportEvents.downloaded": "Descarga iniciada.",
-    "reportEvents.exportLimit":
-      "La exportación está limitada a {max} eventos; reduzca el período o refine los filtros.",
+    "reportEvents.exporting": "Exportando eventos: {done} de {total}…",
+    "reportEvents.xlsxLimit":
+      "{count} eventos no caben en una hoja de Excel (máximo de {max} filas). Exporte en CSV o reduzca el período.",
     "reportEvents.invalidPeriod": "Indique un período válido (inicio anterior al fin).",
     "reportEvents.invalidIdentityId": "El Identity ID debe ser un GUID.",
     "reportEvents.import.title": "Importar eventos (informe del Security Center)",
