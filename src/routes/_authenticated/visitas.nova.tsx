@@ -16,7 +16,8 @@ import { useArgusConfig } from "@/lib/argus-env";
 import { useUserScope } from "@/lib/user-scope";
 import { CredentialsDialog } from "@/components/CredentialsDialog";
 import { PhotoCapture } from "@/components/PhotoCapture";
-import { useT } from "@/lib/i18n";
+import { dateLocale, useT } from "@/lib/i18n";
+import { DateTimeField } from "@/components/DateTimeField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -465,11 +466,9 @@ function NovaVisitaPage() {
           </Field>
           <div />
           <Field label={t("visits.start")} error={errors.start}>
-            <Input
-              type="datetime-local"
+            <DateTimeField
               value={start}
-              onChange={(e) => {
-                const v = e.target.value;
+              onChange={(v) => {
                 setStart(v);
                 // Término padrão: 12h após o início (continua editável).
                 if (v) {
@@ -481,7 +480,7 @@ function NovaVisitaPage() {
             />
           </Field>
           <Field label={t("visits.end")} error={errors.end}>
-            <Input type="datetime-local" value={end} onChange={(e) => setEnd(e.target.value)} />
+            <DateTimeField value={end} onChange={setEnd} />
             <p className="text-xs text-muted-foreground">{t("visits.endHint")}</p>
           </Field>
         </CardContent>
@@ -679,7 +678,7 @@ function VisitorSearch({ onPick }: { onPick: (r: VisitorRecord) => void }) {
                 {r.lastVisitAt && (
                   <span className="shrink-0 text-xs text-muted-foreground">
                     {t("visits.searchVisitor.lastVisit", {
-                      date: new Date(r.lastVisitAt).toLocaleDateString("pt-BR"),
+                      date: new Date(r.lastVisitAt).toLocaleDateString(dateLocale()),
                     })}
                   </span>
                 )}

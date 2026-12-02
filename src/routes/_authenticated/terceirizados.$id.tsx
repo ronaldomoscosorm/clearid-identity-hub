@@ -11,7 +11,7 @@ import {
   saveIdentityWorkerType,
   type SiteFieldValue,
 } from "@/lib/supabase-mirror";
-import { useT } from "@/lib/i18n";
+import { dateLocale, useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IdentityForm } from "@/components/IdentityForm";
@@ -186,7 +186,7 @@ function IdentityDetail() {
     if (!v) return "—";
     const d = new Date(v);
     if (Number.isNaN(d.getTime())) return v;
-    return d.toLocaleDateString("pt-BR");
+    return d.toLocaleDateString(dateLocale());
   };
 
   return (

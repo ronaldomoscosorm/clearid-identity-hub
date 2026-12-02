@@ -4,7 +4,8 @@ import { KeyRound, Plus, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { argusApi, ArgusApiError, getAccountId, useSystemObjectId } from "@/lib/argus-client";
 import type { CredentialUpsert } from "@/lib/argus-client";
-import { useT } from "@/lib/i18n";
+import { dateLocale, useT } from "@/lib/i18n";
+import { DatePickerField } from "@/components/DatePickerField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,7 +50,7 @@ function fmtDate(v?: string | null) {
   if (!v) return "—";
   const d = new Date(v);
   if (Number.isNaN(d.getTime())) return v;
-  return d.toLocaleDateString("pt-BR");
+  return d.toLocaleDateString(dateLocale());
 }
 
 function toIsoOrNull(v: string): string | null {
@@ -225,20 +226,20 @@ export function CredentialsDialog({ identityId }: CredentialsDialogProps) {
           </div>
           <div>
             <Label htmlFor="cred-activation">{t("credentials.field.activation")}</Label>
-            <Input
+            <DatePickerField
               id="cred-activation"
-              type="date"
               value={activation}
-              onChange={(e) => setActivation(e.target.value)}
+              onChange={setActivation}
+              trackExpiration={false}
             />
           </div>
           <div>
             <Label htmlFor="cred-expiration">{t("credentials.field.expiration")}</Label>
-            <Input
+            <DatePickerField
               id="cred-expiration"
-              type="date"
               value={expiration}
-              onChange={(e) => setExpiration(e.target.value)}
+              onChange={setExpiration}
+              trackExpiration={false}
             />
           </div>
           <div className="sm:col-span-2 flex justify-end">

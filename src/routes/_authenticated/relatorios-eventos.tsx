@@ -18,10 +18,11 @@ import * as XLSX from "xlsx";
 import { argusApi, ArgusApiError, useActiveProfile } from "@/lib/argus-client";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { useT } from "@/lib/i18n";
+import { dateLocale, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useUserScope } from "@/lib/user-scope";
 import { CheckList } from "@/components/CheckList";
+import { DateTimeField } from "@/components/DateTimeField";
 import { normalizeForSearch } from "@/lib/text-search";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -429,7 +430,8 @@ function AccessEventsReportPage() {
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
   };
 
-  const fmtDate = (iso: string | null) => (iso ? new Date(iso).toLocaleString(lang) : "—");
+  const fmtDate = (iso: string | null) =>
+    iso ? new Date(iso).toLocaleString(dateLocale(lang)) : "—";
 
   const exportRows = async (f: EventFilters, format: "csv" | "xlsx") => {
     const progress = toast.loading(t("reportEvents.exporting", { done: 0, total: "…" }));
@@ -682,23 +684,11 @@ function AccessEventsReportPage() {
           <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-2">
               <Label htmlFor="ev-from">{t("reportEvents.from")}</Label>
-              <Input
-                id="ev-from"
-                type="datetime-local"
-                value={from}
-                onChange={(e) => setFrom(e.target.value)}
-                disabled={running}
-              />
+              <DateTimeField id="ev-from" value={from} onChange={setFrom} disabled={running} />
             </div>
             <div className="space-y-2">
               <Label htmlFor="ev-to">{t("reportEvents.to")}</Label>
-              <Input
-                id="ev-to"
-                type="datetime-local"
-                value={to}
-                onChange={(e) => setTo(e.target.value)}
-                disabled={running}
-              />
+              <DateTimeField id="ev-to" value={to} onChange={setTo} disabled={running} />
             </div>
             <div className="space-y-2">
               <Label>{t("reportEvents.fileType")}</Label>

@@ -1,16 +1,28 @@
 import { useEffect, useMemo, useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
-import { ShieldCheck, ChevronRight, ChevronLeft, Loader2, Check } from "lucide-react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  ShieldCheck,
+  ChevronRight,
+  ChevronLeft,
+  Loader2,
+  Check,
+  Lock,
+  Plus,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
-import { argusApi, ArgusApiError } from "@/lib/argus-client";
-import { useT } from "@/lib/i18n";
+import { argusApi, type ClearIdTeamMember } from "@/lib/argus-client";
+import { dateLocale, useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { DateTimeField } from "@/components/DateTimeField";
 import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -26,8 +38,30 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-type Row = { teamId: string; name: string; hint?: string };
+type Row = { teamId: string; name: string; hint?: string; locked?: boolean };
 type SiteRef = { siteId: string; name: string };
+/** Inclusão/remoção já aceita pela API e ainda não refletida na consulta do ClearID. */
+type Pending = { op: "add" | "remove"; at: number };
+const PENDING_TTL_MS = 2 * 60 * 1000;
+
+function toUtcIso(local: string): string | null {
+  if (!local) return null;
+  const d = new Date(local);
+  return isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+function currentLocalDateTimeValue(): string {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 16);
+}
+
+/** Datas do ClearID são UTC e podem vir sem o sufixo de fuso. */
+function parseUtc(value?: string | null): Date | null {
+  if (!value) return null;
+  const d = new Date(/(Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : `${value}Z`);
+  return isNaN(d.getTime()) ? null : d;
+}
 
 export function TeamsDialog({
   identityId,
@@ -44,6 +78,7 @@ export function TeamsDialog({
   sites?: SiteRef[];
 }) {
   const { t } = useT();
+  const qc = useQueryClient();
   const [open, setOpen] = useState(false);
 
   // Sites consultados: a lista informada, garantindo o site da pessoa; ou só ele.
@@ -97,29 +132,47 @@ export function TeamsDialog({
     const names = (teamSites?.get(teamId) ?? []).map((x) => x.name).filter(Boolean);
     return names.length ? names.join(", ") : undefined;
   };
+  const assignedKey = ["identity-teams", identityId, siteId ?? "default"] as const;
   const assignedQuery = useQuery({
-    queryKey: ["identity-teams", identityId, siteId ?? "default"],
+    queryKey: assignedKey,
     queryFn: () => argusApi.getIdentityTeams(identityId, { siteId }),
     enabled: open,
   });
 
-  // Fonte de verdade local das regras atribuídas: inicializada da API ao abrir
-  // e atualizada NA HORA ao incluir/remover (após o 200). Não dependemos do
-  // refetch, que pode vir defasado pelo índice do ClearID.
-  const [assignedIds, setAssignedIds] = useState<Set<string>>(new Set());
-  const [inited, setInited] = useState(false);
+  // O índice do ClearID demora a refletir inclusões/remoções, e ao reabrir o
+  // diálogo a consulta vem primeiro do cache. As alterações aceitas pela API
+  // ficam aplicadas sobre o resultado da consulta até o servidor confirmá-las
+  // (ou expirarem), em vez de a lista voltar ao estado anterior.
+  const [pending, setPending] = useState<Record<string, Pending>>({});
+  const serverIds = useMemo(
+    () => new Set((assignedQuery.data ?? []).map((m) => m.teamId)),
+    [assignedQuery.data],
+  );
   useEffect(() => {
-    if (!open) {
-      setInited(false);
-      return;
+    setPending((prev) => {
+      const now = Date.now();
+      const keep = Object.entries(prev).filter(
+        ([id, p]) => now - p.at < PENDING_TTL_MS && (p.op === "add") !== serverIds.has(id),
+      );
+      return keep.length === Object.keys(prev).length ? prev : Object.fromEntries(keep);
+    });
+  }, [serverIds, assignedQuery.dataUpdatedAt]);
+  const assignedIds = useMemo(() => {
+    const next = new Set(serverIds);
+    for (const [id, p] of Object.entries(pending)) {
+      if (p.op === "add") next.add(id);
+      else next.delete(id);
     }
-    if (!inited && !allQuery.isLoading && !assignedQuery.isLoading) {
-      setAssignedIds(new Set((assignedQuery.data ?? []).map((m) => m.teamId)));
-      setInited(true);
-    }
-  }, [open, inited, allQuery.isLoading, assignedQuery.isLoading, assignedQuery.data]);
+    return next;
+  }, [serverIds, pending]);
 
-  const loading = allQuery.isLoading || assignedQuery.isLoading || !inited;
+  const loading = allQuery.isLoading || assignedQuery.isLoading;
+
+  const memberById = useMemo(() => {
+    const m = new Map<string, ClearIdTeamMember>();
+    (assignedQuery.data ?? []).forEach((x) => m.set(x.teamId, x));
+    return m;
+  }, [assignedQuery.data]);
 
   const nameById = useMemo(() => {
     const m = new Map<string, string>();
@@ -135,51 +188,138 @@ export function TeamsDialog({
     [allQuery.data],
   );
 
-  const sortRows = (ids: string[]): Row[] =>
-    ids
-      .map((id) => ({ teamId: id, name: nameById.get(id) ?? id, hint: hintForTeam(id) }))
-      .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: "base" }));
+  const formatDate = (d: Date) =>
+    d.toLocaleString(dateLocale(), { dateStyle: "short", timeStyle: "short" });
+  // Vínculo travado = atribuído por política de provisionamento do ClearID.
+  const isLocked = (teamId: string) => memberById.get(teamId)?.locked === true;
+  const assignedHint = (teamId: string): string | undefined => {
+    const m = memberById.get(teamId);
+    const start = parseUtc(m?.startDateTimeUtc);
+    const end = parseUtc(m?.removalDateTimeUtc);
+    const parts = [
+      isLocked(teamId) ? t("teams.automatic") : null,
+      start && start.getTime() > Date.now()
+        ? t("teams.fromDate", { date: formatDate(start) })
+        : null,
+      end ? t("rules.untilDate", { date: formatDate(end) }) : null,
+      hintForTeam(teamId),
+    ].filter(Boolean);
+    return parts.length ? parts.join(" · ") : undefined;
+  };
 
-  const available = sortRows(catalogIds.filter((id) => !assignedIds.has(id)));
-  const assigned = sortRows([...assignedIds]);
+  const byName = (a: Row, b: Row) =>
+    a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  const available: Row[] = catalogIds
+    .filter((id) => !assignedIds.has(id))
+    .map((id) => ({ teamId: id, name: nameById.get(id) ?? id, hint: hintForTeam(id) }))
+    .sort(byName);
+  const assigned: Row[] = [...assignedIds]
+    .map((id) => ({
+      teamId: id,
+      name: nameById.get(id) ?? id,
+      hint: assignedHint(id),
+      locked: isLocked(id),
+    }))
+    .sort(byName);
 
   const [leftSel, setLeftSel] = useState<Set<string>>(new Set());
   const [rightSel, setRightSel] = useState<Set<string>>(new Set());
   const [confirmRemove, setConfirmRemove] = useState<string[] | null>(null);
+  // Regras aguardando o período para serem incluídas.
+  const [periodFor, setPeriodFor] = useState<string[] | null>(null);
+  const [startAt, setStartAt] = useState("");
+  const [endAt, setEndAt] = useState("");
+
+  // Marca as alterações aceitas e reconsulta o ClearID até ele refleti-las.
+  const applied = (ids: string[], op: Pending["op"]) => {
+    const at = Date.now();
+    setPending((prev) => ({ ...prev, ...Object.fromEntries(ids.map((id) => [id, { op, at }])) }));
+    qc.invalidateQueries({ queryKey: ["team-members"] });
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    (async () => {
+      for (let attempt = 0; attempt < 6; attempt++) {
+        if (attempt > 0) await wait(1500 * attempt);
+        const fresh = await argusApi.getIdentityTeams(identityId, { siteId });
+        qc.setQueryData(assignedKey, fresh);
+        const have = new Set(fresh.map((m) => m.teamId));
+        if (ids.every((id) => (op === "add") === have.has(id))) break;
+      }
+    })().catch(() => undefined);
+  };
+
+  // Uma chamada por regra: as que deram certo valem mesmo se outra falhar.
+  const runEach = async (ids: string[], call: (teamId: string) => Promise<unknown>) => {
+    const results = await Promise.allSettled(ids.map(call));
+    const failed = results.find((r): r is PromiseRejectedResult => r.status === "rejected");
+    return {
+      ok: ids.filter((_, i) => results[i].status === "fulfilled"),
+      error: failed ? ((failed.reason as Error)?.message ?? String(failed.reason)) : null,
+    };
+  };
 
   const include = useMutation({
-    mutationFn: (ids: string[]) =>
-      Promise.all(
-        ids.map((tid) =>
-          argusApi.addTeamMembers(tid, { identityIds: [identityId], siteId: siteForTeam(tid) }),
-        ),
-      ),
-    onSuccess: (_r, ids) => {
-      toast.success(t("teams.included", { n: ids.length }));
-      setAssignedIds((prev) => new Set([...prev, ...ids]));
+    mutationFn: (vars: { ids: string[]; start: string | null; end: string | null }) =>
+      runEach(vars.ids, (tid) => {
+        const teamSiteId = siteForTeam(tid);
+        return argusApi.addTeamMembers(tid, {
+          identityIds: [identityId],
+          sourceId: teamSiteId ?? null,
+          startDateTimeUtc: vars.start,
+          endDateTimeUtc: vars.end,
+          reason: "Portal Argus",
+          siteId: teamSiteId,
+        });
+      }),
+    onSuccess: ({ ok, error }) => {
+      if (ok.length) {
+        toast.success(t("teams.included", { n: ok.length }));
+        applied(ok, "add");
+      }
+      if (error) toast.error(error);
       setLeftSel(new Set());
+      setPeriodFor(null);
     },
-    onError: (e) => toast.error((e as ArgusApiError).message),
   });
 
   const remove = useMutation({
     mutationFn: (ids: string[]) =>
-      Promise.all(
-        ids.map((tid) =>
-          argusApi.removeTeamMembers(tid, { identityIds: [identityId], siteId: siteForTeam(tid) }),
-        ),
-      ),
-    onSuccess: (_r, ids) => {
-      toast.success(t("teams.removed", { n: ids.length }));
-      setAssignedIds((prev) => {
-        const next = new Set(prev);
-        ids.forEach((id) => next.delete(id));
-        return next;
-      });
+      runEach(ids, async (tid) => {
+        const res = await argusApi.removeTeamMembers(tid, {
+          identityIds: [identityId],
+          siteId: siteForTeam(tid),
+        });
+        // A API responde 200 com removed=0 quando não acha o vínculo no ClearID.
+        const removed = (res as { data?: { removed?: number } } | null)?.data?.removed;
+        if (removed === 0)
+          throw new Error(t("teams.notRemoved", { name: nameById.get(tid) ?? tid }));
+      }),
+    onSuccess: ({ ok, error }) => {
+      if (ok.length) {
+        toast.success(t("teams.removed", { n: ok.length }));
+        applied(ok, "remove");
+      }
+      if (error) toast.error(error);
       setRightSel(new Set());
     },
-    onError: (e) => toast.error((e as ArgusApiError).message),
   });
+
+  const openPeriod = () => {
+    setStartAt(currentLocalDateTimeValue());
+    setEndAt("");
+    setPeriodFor([...leftSel]);
+  };
+
+  const confirmInclude = () => {
+    if (!startAt) return toast.error(t("rules.startDateRequired"));
+    const start = new Date(startAt);
+    if (isNaN(start.getTime())) return toast.error(t("rules.startDateInvalid"));
+    if (endAt) {
+      const end = new Date(endAt);
+      if (isNaN(end.getTime())) return toast.error(t("rules.endDateInvalid"));
+      if (end <= start) return toast.error(t("rules.endAfterStart"));
+    }
+    include.mutate({ ids: periodFor ?? [], start: toUtcIso(startAt), end: toUtcIso(endAt) });
+  };
 
   const busy = include.isPending || remove.isPending;
 
@@ -212,7 +352,7 @@ export function TeamsDialog({
             <Loader2 className="h-5 w-5 animate-spin" /> {t("common.loading")}
           </div>
         ) : (
-          <div className="grid items-stretch gap-3 sm:grid-cols-[1fr_auto_1fr]">
+          <div className="grid items-stretch gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
             <ListColumn
               title={t("teams.available")}
               rows={available}
@@ -228,7 +368,7 @@ export function TeamsDialog({
                 type="button"
                 size="sm"
                 disabled={leftSel.size === 0 || busy}
-                onClick={() => include.mutate([...leftSel])}
+                onClick={openPeriod}
                 title={t("teams.include")}
               >
                 {include.isPending ? (
@@ -267,15 +407,91 @@ export function TeamsDialog({
               searchPlaceholder={t("teams.search")}
               emptyLabel={t("teams.empty")}
               disabled={busy}
+              lockedTitle={t("teams.automaticHint")}
             />
           </div>
         )}
       </DialogContent>
 
-      <AlertDialog
-        open={confirmRemove !== null}
-        onOpenChange={(v) => !v && setConfirmRemove(null)}
+      <Dialog
+        open={periodFor !== null}
+        onOpenChange={(v) => !v && !include.isPending && setPeriodFor(null)}
       >
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>{t("teams.periodTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("teams.periodDesc", { n: periodFor?.length ?? 0 })}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3">
+            <div className="space-y-1">
+              <Label htmlFor="teamStartAt">{t("rules.startDate")}</Label>
+              <DateTimeField id="teamStartAt" value={startAt} onChange={setStartAt} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="teamEndAt">{t("rules.endDate")}</Label>
+              <div className="flex gap-2">
+                {endAt ? (
+                  <>
+                    <DateTimeField
+                      id="teamEndAt"
+                      value={endAt}
+                      onChange={setEndAt}
+                      className="min-w-0 flex-1"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={() => setEndAt("")}
+                      disabled={include.isPending}
+                      aria-label={t("rules.clearEndDate")}
+                      title={t("rules.clear")}
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <Input
+                      id="teamEndAt"
+                      type="text"
+                      value=""
+                      readOnly
+                      aria-label={t("rules.endDateBlank")}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setEndAt(currentLocalDateTimeValue())}
+                      disabled={include.isPending}
+                    >
+                      <Plus className="mr-2 h-4 w-4" /> {t("rules.set")}
+                    </Button>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="gap-2 sm:gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setPeriodFor(null)}
+              disabled={include.isPending}
+            >
+              {t("common.cancel")}
+            </Button>
+            <Button type="button" onClick={confirmInclude} disabled={include.isPending}>
+              {include.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {t("teams.include")} ({periodFor?.length ?? 0})
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={confirmRemove !== null} onOpenChange={(v) => !v && setConfirmRemove(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>{t("teams.confirmRemoveTitle")}</AlertDialogTitle>
@@ -284,9 +500,7 @@ export function TeamsDialog({
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel disabled={remove.isPending}>
-              {t("common.cancel")}
-            </AlertDialogCancel>
+            <AlertDialogCancel disabled={remove.isPending}>{t("common.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
               disabled={remove.isPending}
@@ -323,6 +537,7 @@ function ListColumn({
   searchPlaceholder,
   emptyLabel,
   disabled,
+  lockedTitle,
 }: {
   title: string;
   rows: Row[];
@@ -331,6 +546,8 @@ function ListColumn({
   searchPlaceholder: string;
   emptyLabel: string;
   disabled: boolean;
+  /** Explicação exibida nas linhas travadas (não selecionáveis). */
+  lockedTitle?: string;
 }) {
   const [q, setQ] = useState("");
   const filtered = q.trim()
@@ -361,7 +578,8 @@ function ListColumn({
               <button
                 key={r.teamId}
                 type="button"
-                disabled={disabled}
+                disabled={disabled || r.locked}
+                title={r.locked ? lockedTitle : undefined}
                 onClick={() => onToggle(r.teamId)}
                 className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-sm hover:bg-muted disabled:opacity-50 ${
                   isSel ? "bg-primary/10 ring-1 ring-primary/40" : ""
@@ -369,15 +587,20 @@ function ListColumn({
               >
                 <span
                   className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${
-                    isSel ? "border-primary bg-primary text-primary-foreground" : "border-muted-foreground/40"
+                    isSel
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-muted-foreground/40"
                   }`}
                 >
                   {isSel && <Check className="h-3 w-3" />}
+                  {r.locked && <Lock className="h-3 w-3 text-muted-foreground" />}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{r.name}</span>
                   {r.hint && (
-                    <span className="block truncate text-[11px] text-muted-foreground">{r.hint}</span>
+                    <span className="block truncate text-[11px] text-muted-foreground">
+                      {r.hint}
+                    </span>
                   )}
                 </span>
               </button>

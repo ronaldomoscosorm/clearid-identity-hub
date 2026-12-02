@@ -5,6 +5,8 @@ import {
   Shield,
   Activity,
   Settings as SettingsIcon,
+  ScanLine,
+  Siren,
   Settings2,
   Users,
   Palette,
@@ -152,6 +154,7 @@ const NAV: NavEntry[] = [
       { to: "/apelidos", icon: Tag, key: "nav.apelidos" },
       { to: "/layout-formulario", icon: LayoutGrid, key: "nav.layout-formulario" },
       { to: "/destinatarios-relatorios", icon: Mail, key: "nav.destinatarios-relatorios" },
+      { to: "/leitoras", icon: ScanLine, key: "nav.leitoras" },
     ],
   },
   {
@@ -162,6 +165,7 @@ const NAV: NavEntry[] = [
       { to: "/relatorios-pessoas", icon: Users, key: "nav.relatorios-pessoas" },
       { to: "/relatorios-eventos", icon: DoorOpen, key: "nav.relatorios-eventos" },
       { to: "/relatorios-permanencia", icon: Clock, key: "nav.relatorios-permanencia" },
+      { to: "/relatorios-evacuacao", icon: Siren, key: "nav.relatorios-evacuacao" },
     ],
   },
   {
@@ -637,7 +641,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           </SidebarFooter>
         </Sidebar>
 
-        <SidebarInset>
+        <SidebarInset className="min-w-0">
           <header className="sticky top-0 z-40 flex h-14 items-center gap-3 border-b bg-card/95 px-4 backdrop-blur supports-[backdrop-filter]:bg-card/80 sm:px-6">
             <SidebarTrigger className="-ml-1" />
             <div className="ml-auto flex items-center gap-3">

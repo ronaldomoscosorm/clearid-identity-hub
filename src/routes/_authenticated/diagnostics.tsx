@@ -4,7 +4,7 @@ import { Activity, CheckCircle2, Database, RefreshCw, XCircle } from "lucide-rea
 import { argusApi, ArgusApiError } from "@/lib/argus-client";
 import { useArgusConfig } from "@/lib/argus-env";
 import { getSupabaseStatus } from "@/lib/supabase-status";
-import { useT } from "@/lib/i18n";
+import { dateLocale, useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -113,7 +113,7 @@ function Diagnostics() {
                   {typeof query.data.backend.status === "number" && (
                     <StatRow label={t("diagnostics.httpStatus")} value={String(query.data.backend.status)} />
                   )}
-                <StatRow label={t("diagnostics.lastCheck")} value={new Date(query.data.checkedAt).toLocaleTimeString()} />
+                <StatRow label={t("diagnostics.lastCheck")} value={new Date(query.data.checkedAt).toLocaleTimeString(dateLocale())} />
               </>
             ) : null}
           </CardContent>

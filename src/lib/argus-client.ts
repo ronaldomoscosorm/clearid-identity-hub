@@ -931,6 +931,10 @@ export interface ClearIdTeamMember {
   teamName?: string;
   /** Origem do vínculo: "TeamService" (portal/manual), "TPS" (provisionamento automático), "EntraId"… */
   sourceId?: string | null;
+  /** Vínculo travado: atribuído por política de provisionamento (não removível manualmente). */
+  locked?: boolean | null;
+  startDateTimeUtc?: string | null;
+  removalDateTimeUtc?: string | null;
   identityId: string;
   identityName?: string | null;
   identityEmail?: string | null;

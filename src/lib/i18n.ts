@@ -28,6 +28,14 @@ export function getLang(): Lang {
   return isLang(raw) ? raw : DEFAULT_LANG;
 }
 
+/**
+ * Idioma usado para formatar datas e horas: pt-BR quando o idioma é português ou
+ * espanhol, en-US quando é inglês. Vale para o que é exibido e para os campos de data.
+ */
+export function dateLocale(lang: Lang = getLang()): "pt-BR" | "en-US" {
+  return lang === "en-US" ? "en-US" : "pt-BR";
+}
+
 export function setLang(lang: Lang) {
   if (!isBrowser()) return;
   localStorage.setItem(KEY, lang);

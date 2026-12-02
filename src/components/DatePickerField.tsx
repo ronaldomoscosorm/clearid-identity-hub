@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { addMonths, addYears, format, isValid, parse } from "date-fns";
 import { enUS, es, ptBR } from "date-fns/locale";
 import { CalendarIcon, X } from "lucide-react";
-import { useT } from "@/lib/i18n";
+import { dateLocale, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -28,7 +28,10 @@ const LOCALES = { "pt-BR": ptBR, "en-US": enUS, "es-ES": es } as const;
 const MIN_YEAR = 1950;
 const MAX_YEARS_AHEAD = 15;
 
-/** Aplica a máscara dd/mm/aaaa a partir dos dígitos digitados. */
+/** Ordem dos campos na digitação: dia/mês/ano (pt-BR) ou mês/dia/ano (en-US). */
+const PATTERNS = { "pt-BR": "dd/MM/yyyy", "en-US": "MM/dd/yyyy" } as const;
+
+/** Aplica a máscara 00/00/0000 a partir dos dígitos digitados. */
 function maskDate(raw: string): string {
   const d = raw.replace(/\D/g, "").slice(0, 8);
   if (d.length <= 2) return d;
@@ -36,10 +39,10 @@ function maskDate(raw: string): string {
   return `${d.slice(0, 2)}/${d.slice(2, 4)}/${d.slice(4)}`;
 }
 
-/** Converte dd/mm/aaaa completo em yyyy-MM-dd; null quando incompleto ou inválido. */
-function parseMasked(text: string): string | null {
+/** Converte a data digitada completa em yyyy-MM-dd; null quando incompleta ou inválida. */
+function parseMasked(text: string, pattern: string): string | null {
   if (!/^\d{2}\/\d{2}\/\d{4}$/.test(text)) return null;
-  const d = parse(text, "dd/MM/yyyy", new Date());
+  const d = parse(text, pattern, new Date());
   if (!isValid(d)) return null;
   const y = d.getFullYear();
   if (y < MIN_YEAR || y > new Date().getFullYear() + MAX_YEARS_AHEAD) return null;
@@ -47,9 +50,10 @@ function parseMasked(text: string): string | null {
 }
 
 /**
- * Campo de data: digitação direta com máscara dd/mm/aaaa, calendário com seletores de
- * mês/ano e atalhos de prazo (hoje, +6 meses, +1 ano, +2 anos). Sem valor, mostra o
- * placeholder; com valor vencido, o selo "Vencida"; o X limpa o valor.
+ * Campo de data: digitação direta com máscara (dd/mm/aaaa em português e espanhol,
+ * mm/dd/aaaa em inglês), calendário com seletores de mês/ano e atalhos de prazo (hoje,
+ * +6 meses, +1 ano, +2 anos). Sem valor, mostra o placeholder; com valor vencido, o selo
+ * "Vencida"; o X limpa o valor.
  */
 export function DatePickerField({
   id,
@@ -58,6 +62,7 @@ export function DatePickerField({
   disabled = false,
   trackExpiration = true,
   showExpiredHint = true,
+  clearable = true,
   inputClassName,
   className,
 }: {
@@ -69,11 +74,14 @@ export function DatePickerField({
   trackExpiration?: boolean;
   /** Mostra o texto "Data vencida" abaixo do campo quando vencida. */
   showExpiredHint?: boolean;
+  /** Permite esvaziar o campo (botão X e "Limpar"). Desligue em datas obrigatórias. */
+  clearable?: boolean;
   inputClassName?: string;
   className?: string;
 }) {
   const { t, lang } = useT();
   const locale = LOCALES[lang] ?? ptBR;
+  const pattern = PATTERNS[dateLocale(lang)];
   const iso = toIsoDate(value);
   const selected = iso ? parse(iso, "yyyy-MM-dd", new Date()) : undefined;
   const today = useMemo(() => {
@@ -84,26 +92,26 @@ export function DatePickerField({
   const isExpired = trackExpiration && !!selected && selected < today;
 
   // Texto digitado; segue o valor externo sempre que ele muda.
-  const [text, setText] = useState(selected ? format(selected, "dd/MM/yyyy") : "");
+  const shown = selected ? format(selected, pattern) : "";
+  const [text, setText] = useState(shown);
   const [open, setOpen] = useState(false);
   useEffect(() => {
-    setText(selected ? format(selected, "dd/MM/yyyy") : "");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [iso]);
+    setText(shown);
+  }, [shown]);
 
   const commitText = (masked: string) => {
     setText(masked);
     if (masked === "") {
-      if (iso) onChange("");
+      if (iso && clearable) onChange("");
       return;
     }
-    const parsed = parseMasked(masked);
+    const parsed = parseMasked(masked, pattern);
     if (parsed && parsed !== iso) onChange(parsed);
   };
 
   const onBlur = () => {
     // Incompleto ou inválido ao sair: volta ao último valor válido (ou vazio).
-    if (text !== "" && !parseMasked(text)) setText(selected ? format(selected, "dd/MM/yyyy") : "");
+    if (text === "" ? !clearable : !parseMasked(text, pattern)) setText(shown);
   };
 
   const pick = (d: Date | undefined) => {
@@ -128,7 +136,9 @@ export function DatePickerField({
             onChange={(e) => commitText(maskDate(e.target.value))}
             onBlur={onBlur}
             disabled={disabled}
-            placeholder={t("identityForm.datePlaceholder")}
+            placeholder={
+              pattern === PATTERNS["en-US"] ? "mm/dd/yyyy" : t("identityForm.datePlaceholder")
+            }
             inputMode="numeric"
             autoComplete="off"
             maxLength={10}
@@ -184,7 +194,7 @@ export function DatePickerField({
               formatters={{ formatMonthDropdown: (d) => format(d, "MMM", { locale }) }}
               className="pointer-events-auto p-3"
             />
-            {selected && !disabled && (
+            {selected && !disabled && clearable && (
               <div className="border-t p-2">
                 <Button type="button" variant="ghost" size="sm" className="w-full" onClick={() => pick(undefined)}>
                   {t("identityForm.clear")}
@@ -193,7 +203,7 @@ export function DatePickerField({
             )}
           </PopoverContent>
         </Popover>
-        {selected && !disabled && (
+        {selected && !disabled && clearable && (
           <Button
             type="button"
             variant="ghost"

@@ -4,7 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Search, Plus, RefreshCw, LogIn, LogOut, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { argusApi, ArgusApiError, type VisitEvent, type VisitVisitor } from "@/lib/argus-client";
-import { useT } from "@/lib/i18n";
+import { dateLocale, useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -31,7 +31,7 @@ export const Route = createFileRoute("/_authenticated/visitas/")({
 function formatDate(iso?: string | null) {
   if (!iso) return "—";
   try {
-    return new Date(iso).toLocaleString("pt-BR");
+    return new Date(iso).toLocaleString(dateLocale());
   } catch {
     return iso;
   }

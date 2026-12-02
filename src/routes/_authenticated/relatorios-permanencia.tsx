@@ -1,16 +1,27 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AlertTriangle, ChevronLeft, ChevronRight, Download, Loader2, Search } from "lucide-react";
+import {
+  AlertTriangle,
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Loader2,
+  Search,
+} from "lucide-react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
 import { argusApi, useActiveProfile } from "@/lib/argus-client";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
-import { useT } from "@/lib/i18n";
+import { dateLocale, useT } from "@/lib/i18n";
 import { normalizeForSearch } from "@/lib/text-search";
 import { cn } from "@/lib/utils";
 import { useUserScope } from "@/lib/user-scope";
+import { CheckList } from "@/components/CheckList";
+import { DatePickerField } from "@/components/DatePickerField";
+import { TimeField } from "@/components/TimeField";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -38,10 +49,14 @@ export const Route = createFileRoute("/_authenticated/relatorios-permanencia")({
 });
 
 type PresenceRow = Database["public"]["Functions"]["access_presence_daily"]["Returns"][number];
+type SummaryRow =
+  Database["public"]["Functions"]["access_presence_company_summary"]["Returns"][number];
 
 interface PresenceFilters {
   /** Sites a consultar; vazio = todos. */
   sites: string[];
+  /** Empresas (nome) a consultar; vazio = todas. */
+  companies: string[];
   name?: string;
   externalId?: string;
   /** Dias (yyyy-mm-dd), inclusivos. */
@@ -57,6 +72,12 @@ interface PresenceResult {
   page: number;
   pageSize: number;
   total: number;
+  from: string;
+  to: string;
+}
+
+interface SummaryResult {
+  items: SummaryRow[];
   from: string;
   to: string;
 }
@@ -100,6 +121,7 @@ function buildQuery(profile: string, f: PresenceFilters) {
     { count: "exact" },
   );
   if (f.sites.length) q = q.in("site_name", f.sites);
+  if (f.companies.length) q = q.in("company_name", f.companies);
   if (f.name) q = q.ilike("full_name_search", likeTerm(normalizeForSearch(f.name)));
   if (f.externalId) q = q.ilike("external_id", likeTerm(f.externalId));
   return q.order("work_date").order("site_name").order("full_name").order("person_key");
@@ -139,14 +161,51 @@ async function fetchAllPresence(
   return all;
 }
 
+/** Resumo por empresa do filtro inteiro (uma linha por empresa com permanência no período). */
+async function fetchSummary(profile: string, f: PresenceFilters): Promise<SummaryRow[]> {
+  const all: SummaryRow[] = [];
+  for (;;) {
+    const { data, error, count } = await supabase
+      .rpc(
+        "access_presence_company_summary",
+        {
+          p_profile: profile,
+          p_from: f.from,
+          p_to: f.to,
+          p_sites: f.sites,
+          p_companies: f.companies,
+          p_name_like: f.name ? likeTerm(normalizeForSearch(f.name)) : undefined,
+          p_external_like: f.externalId ? likeTerm(f.externalId) : undefined,
+          p_time_zone: f.timeZone,
+          p_day_start: f.dayStart,
+        },
+        { count: "exact" },
+      )
+      .range(all.length, all.length + EXPORT_BATCH - 1);
+    if (error) throw new Error(error.message);
+    if (!data?.length) break;
+    all.push(...data);
+    if (all.length >= (count ?? 0)) break;
+  }
+  return all;
+}
+
+/** Soma de horas ignorando os nulos; null quando nenhuma linha tem valor. */
+function sumHours(values: (number | null)[]): number | null {
+  const known = values.filter((v): v is number => v != null);
+  return known.length ? known.reduce((a, b) => a + b, 0) : null;
+}
+
 function PresenceReportPage() {
   const { t, lang } = useT();
+  const locale = dateLocale(lang);
   const activeProfile = useActiveProfile();
   // Mesma regra do topbar: usuário real só vê os sites com grant para o cliente ativo.
   const { filterSites, restrictByUser } = useUserScope();
 
   // ----- filtros -----
   const [siteSel, setSiteSel] = useState<string>(ALL);
+  const [companySel, setCompanySel] = useState<Set<string>>(new Set());
   const [name, setName] = useState("");
   const [externalId, setExternalId] = useState("");
   const [from, setFrom] = useState(() => toYmd(new Date(Date.now() - 24 * 60 * 60 * 1000)));
@@ -157,6 +216,7 @@ function PresenceReportPage() {
   const [running, setRunning] = useState(false);
   const [filters, setFilters] = useState<PresenceFilters | null>(null);
   const [result, setResult] = useState<PresenceResult | null>(null);
+  const [summary, setSummary] = useState<SummaryResult | null>(null);
 
   // Sites: os do ClearID; se o ClearID falhar, os que aparecem nos eventos do cliente.
   const sitesQuery = useQuery({
@@ -191,9 +251,34 @@ function PresenceReportPage() {
   }, [sitesQuery.data, catalogQuery.data, filterSites, activeProfile, lang]);
   const sitesLoading = sitesQuery.isLoading || catalogQuery.isLoading;
 
+  // Empresas cadastradas no cliente: a do relatório é a vinculada à pessoa no cadastro.
+  const companiesQuery = useQuery({
+    queryKey: ["companies-names", activeProfile],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("companies")
+        .select("id, name")
+        .eq("profile", activeProfile)
+        .order("name", { ascending: true });
+      if (error) throw new Error(error.message);
+      return data ?? [];
+    },
+    enabled: Boolean(activeProfile),
+    staleTime: 5 * 60 * 1000,
+  });
+  const companyOptions = useMemo(
+    () =>
+      [...new Set((companiesQuery.data ?? []).map((c) => c.name).filter(Boolean))]
+        .sort((a, b) => a.localeCompare(b, lang))
+        .map((n) => ({ value: n, label: n })),
+    [companiesQuery.data, lang],
+  );
+
   useEffect(() => {
     setSiteSel(ALL);
+    setCompanySel(new Set());
     setResult(null);
+    setSummary(null);
     setFilters(null);
   }, [activeProfile]);
 
@@ -209,6 +294,7 @@ function PresenceReportPage() {
     return {
       // "Todos" para usuário com escopo = todos os sites que ele pode ver.
       sites: siteSel !== ALL ? [siteSel] : restrictByUser ? siteOptions : [],
+      companies: [...companySel],
       name: name.trim() || undefined,
       externalId: externalId.trim() || undefined,
       from,
@@ -220,12 +306,12 @@ function PresenceReportPage() {
 
   const fmtDay = (ymd: string) => {
     const [y, m, d] = ymd.split("-").map(Number);
-    return new Date(y, m - 1, d).toLocaleDateString(lang);
+    return new Date(y, m - 1, d).toLocaleDateString(locale);
   };
   /** Só a hora quando o registro é do próprio dia; data e hora quando o turno virou o dia. */
   const fmtMoment = (iso: string, workDate: string) => {
     const d = new Date(iso);
-    return toYmd(d) === workDate ? d.toLocaleTimeString(lang) : d.toLocaleString(lang);
+    return toYmd(d) === workDate ? d.toLocaleTimeString(locale) : d.toLocaleString(locale);
   };
 
   const saveBlob = (blob: Blob, fileName: string) => {
@@ -264,10 +350,10 @@ function PresenceReportPage() {
       [t("reportPresence.col.company")]: r.company_name ?? "",
       [t("reportPresence.col.identityId")]: r.identity_id ?? "",
       [t("reportPresence.col.firstEntry")]: r.first_entry_at
-        ? new Date(r.first_entry_at).toLocaleString(lang)
+        ? new Date(r.first_entry_at).toLocaleString(locale)
         : unknown,
       [t("reportPresence.col.lastExit")]: r.last_exit_at
-        ? new Date(r.last_exit_at).toLocaleString(lang)
+        ? new Date(r.last_exit_at).toLocaleString(locale)
         : unknown,
       [t("reportPresence.col.totalHours")]: r.total_hours ?? "",
       [t("reportPresence.col.effectiveHours")]: r.effective_hours ?? "",
@@ -296,6 +382,77 @@ function PresenceReportPage() {
     toast.success(t("reportPresence.downloaded"));
   };
 
+  const summaryTotals = useMemo(() => {
+    const items = summary?.items ?? [];
+    return {
+      people: items.reduce((n, r) => n + r.people, 0),
+      total: sumHours(items.map((r) => r.total_hours)),
+      effective: sumHours(items.map((r) => r.effective_hours)),
+    };
+  }, [summary]);
+
+  const exportSummary = (format: "csv" | "xlsx") => {
+    if (!summary) return;
+    const header = [
+      t("reportPresence.col.company"),
+      t("reportPresence.col.people"),
+      t("reportPresence.col.total"),
+      t("reportPresence.col.effective"),
+    ];
+    const lines: [string, number, number | null, number | null][] = [
+      ...summary.items.map(
+        (r) =>
+          [
+            r.company_name ?? t("reportPresence.noCompany"),
+            r.people,
+            r.total_hours,
+            r.effective_hours,
+          ] as [string, number, number | null, number | null],
+      ),
+      [
+        t("reportPresence.totalRow"),
+        summaryTotals.people,
+        summaryTotals.total,
+        summaryTotals.effective,
+      ],
+    ];
+    const stamp = new Date().toISOString().slice(0, 10);
+    if (format === "csv") {
+      const text = (h: number | null) => (h == null ? "" : fmtHours(h));
+      const ws = XLSX.utils.aoa_to_sheet([
+        header,
+        ...lines.map(([c, n, a, b]) => [c, n, text(a), text(b)]),
+      ]);
+      saveBlob(
+        new Blob(["\uFEFF", XLSX.utils.sheet_to_csv(ws, { FS: ";" })], {
+          type: "text/csv;charset=utf-8",
+        }),
+        `permanencia-empresas-${stamp}.csv`,
+      );
+    } else {
+      // Duração do Excel (fração de dia) com formato [h]:mm: mostra h:mm e soma certo.
+      // Arredonda ao minuto como a tela (o Excel trunca) e soma uma folga mínima contra
+      // erro de ponto flutuante.
+      const duration = (h: number | null) =>
+        h == null ? null : { t: "n", v: (Math.round(h * 60) + 1e-6) / 1440, z: "[h]:mm" };
+      const ws = XLSX.utils.aoa_to_sheet([
+        header,
+        ...lines.map(([c, n, a, b]) => [c, n, duration(a), duration(b)]),
+      ]);
+      ws["!cols"] = [{ wch: 48 }, { wch: 20 }, { wch: 20 }, { wch: 22 }];
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, "Empresas");
+      const out = XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+      saveBlob(
+        new Blob([out], {
+          type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }),
+        `permanencia-empresas-${stamp}.xlsx`,
+      );
+    }
+    toast.success(t("reportPresence.downloaded"));
+  };
+
   const run = async (action: () => Promise<void>) => {
     setRunning(true);
     try {
@@ -313,8 +470,20 @@ function PresenceReportPage() {
     void run(async () => {
       setFilters(f);
       const r = await searchPresence(activeProfile, f, 1, PAGE_SIZE);
+      setSummary(null);
       setResult(r);
       if (r.total === 0) toast.info(t("reportPresence.empty"));
+    });
+  };
+
+  const summarize = () => {
+    const f = buildFilters();
+    if (!f) return;
+    void run(async () => {
+      const items = await fetchSummary(activeProfile, f);
+      setResult(null);
+      setSummary({ items, from: f.from, to: f.to });
+      if (items.length === 0) toast.info(t("reportPresence.empty"));
     });
   };
 
@@ -388,34 +557,49 @@ function PresenceReportPage() {
             </div>
           </div>
 
+          <div className="md:w-1/2">
+            <CheckList
+              label={t("reportPresence.companies")}
+              searchPlaceholder={t("reportPresence.searchCompanies")}
+              noMatchLabel={t("reportPresence.noMatch")}
+              options={companyOptions}
+              selected={companySel}
+              onChange={setCompanySel}
+              allLabel={t("reportPresence.allCompanies")}
+              selectedLabel={(n) => t("reportPresence.selected", { count: n })}
+              loading={companiesQuery.isLoading}
+            />
+          </div>
+
           <div className="grid gap-4 md:grid-cols-3">
             <div className="space-y-2">
               <Label htmlFor="pr-from">{t("reportPresence.from")}</Label>
-              <Input
+              <DatePickerField
                 id="pr-from"
-                type="date"
                 value={from}
-                onChange={(e) => setFrom(e.target.value)}
+                onChange={setFrom}
                 disabled={running}
+                trackExpiration={false}
+                clearable={false}
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="pr-to">{t("reportPresence.to")}</Label>
-              <Input
+              <DatePickerField
                 id="pr-to"
-                type="date"
                 value={to}
-                onChange={(e) => setTo(e.target.value)}
+                onChange={setTo}
                 disabled={running}
+                trackExpiration={false}
+                clearable={false}
               />
             </div>
             <div className="space-y-2">
               <Label htmlFor="pr-day-start">{t("reportPresence.dayStart")}</Label>
-              <Input
+              <TimeField
                 id="pr-day-start"
-                type="time"
                 value={dayStart}
-                onChange={(e) => setDayStart(e.target.value)}
+                onChange={setDayStart}
                 disabled={running}
               />
               <p className="text-xs text-muted-foreground">{t("reportPresence.dayStartHint")}</p>
@@ -438,6 +622,10 @@ function PresenceReportPage() {
               )}
               {running ? t("reportPresence.searching") : t("reportPresence.search")}
             </Button>
+            <Button variant="outline" onClick={summarize} disabled={running}>
+              <Building2 className="mr-2 h-4 w-4" />
+              {t("reportPresence.summary")}
+            </Button>
             <span className="text-xs text-muted-foreground">{t("reportPresence.periodHint")}</span>
           </div>
         </CardContent>
@@ -452,6 +640,94 @@ function PresenceReportPage() {
           <Loader2 className="h-10 w-10 animate-spin text-primary" />
           <p className="text-sm font-medium text-foreground">{t("reportPresence.searching")}</p>
         </div>
+      )}
+
+      {summary && (
+        <Card>
+          <CardHeader className="gap-3 sm:flex sm:flex-row sm:items-center sm:justify-between sm:space-y-0">
+            <div>
+              <CardTitle className="text-base">{t("reportPresence.summary")}</CardTitle>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {t("reportPresence.summaryRows", { count: summary.items.length })} ·{" "}
+                {fmtDay(summary.from)} → {fmtDay(summary.to)}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => exportSummary("csv")}
+                disabled={running || summary.items.length === 0}
+              >
+                <Download className="mr-1 h-4 w-4" />
+                CSV
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => exportSummary("xlsx")}
+                disabled={running || summary.items.length === 0}
+              >
+                <Download className="mr-1 h-4 w-4" />
+                Excel
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            {summary.items.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("reportPresence.empty")}</p>
+            ) : (
+              <div className="overflow-x-auto rounded-md border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>{t("reportPresence.col.company")}</TableHead>
+                      <TableHead className="text-right">{t("reportPresence.col.people")}</TableHead>
+                      <TableHead className="text-right">{t("reportPresence.col.total")}</TableHead>
+                      <TableHead className="text-right">
+                        {t("reportPresence.col.effective")}
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {summary.items.map((r) => (
+                      <TableRow key={r.company_name ?? ""}>
+                        <TableCell>
+                          {r.company_name ?? (
+                            <span className="text-muted-foreground">
+                              {t("reportPresence.noCompany")}
+                            </span>
+                          )}
+                        </TableCell>
+                        <TableCell className="text-right tabular-nums">
+                          {r.people.toLocaleString(lang)}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-right tabular-nums">
+                          {fmtHours(r.total_hours)}
+                        </TableCell>
+                        <TableCell className="whitespace-nowrap text-right tabular-nums">
+                          {fmtHours(r.effective_hours)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    <TableRow className="font-semibold">
+                      <TableCell>{t("reportPresence.totalRow")}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {summaryTotals.people.toLocaleString(lang)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right tabular-nums">
+                        {fmtHours(summaryTotals.total)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-right tabular-nums">
+                        {fmtHours(summaryTotals.effective)}
+                      </TableCell>
+                    </TableRow>
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </CardContent>
+        </Card>
       )}
 
       {result && (

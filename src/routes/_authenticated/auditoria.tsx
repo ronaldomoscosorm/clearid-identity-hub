@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Search, Download, Loader2, ScrollText, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { argusApi, useActiveProfile, type AuditEntry, type AuditSearchParams } from "@/lib/argus-client";
-import { useT } from "@/lib/i18n";
+import { dateLocale, useT } from "@/lib/i18n";
 import { DatePickerField } from "@/components/DatePickerField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -43,7 +43,7 @@ const EMPTY: Filters = { q: "", userName: "", action: "", entityType: "", from: 
 
 function fmtWhen(iso: string): string {
   const d = new Date(iso);
-  return isNaN(d.getTime()) ? iso : d.toLocaleString("pt-BR");
+  return isNaN(d.getTime()) ? iso : d.toLocaleString(dateLocale());
 }
 
 function csvEscape(v: unknown): string {

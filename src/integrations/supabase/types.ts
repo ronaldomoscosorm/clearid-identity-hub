@@ -856,6 +856,42 @@ export type Database = {
         }
         Relationships: []
       }
+      access_readers: {
+        Row: {
+          created_at: string
+          direction: string | null
+          door: string
+          id: string
+          notes: string | null
+          profile: string
+          side: string
+          site_name: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          direction?: string | null
+          door: string
+          id?: string
+          notes?: string | null
+          profile: string
+          side?: string
+          site_name?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          direction?: string | null
+          door?: string
+          id?: string
+          notes?: string | null
+          profile?: string
+          side?: string
+          site_name?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       access_event_types: {
         Row: {
           category: string
@@ -1122,6 +1158,22 @@ export type Database = {
       }
     }
     Views: {
+      access_readers_view: {
+        Row: {
+          direction: string | null
+          direction_by_side: string | null
+          door: string | null
+          events: number | null
+          first_event_at: string | null
+          in_catalog: boolean | null
+          last_event_at: string | null
+          notes: string | null
+          profile: string | null
+          side: string | null
+          site_name: string | null
+        }
+        Relationships: []
+      }
       access_events_view: {
         Row: {
           area_name: string | null
@@ -1162,6 +1214,66 @@ export type Database = {
       access_events_purge: {
         Args: { retain_days?: number }
         Returns: number
+      }
+      access_readers_usage: {
+        Args: {
+          p_days?: number
+          p_profile: string
+          p_time_zone?: string
+        }
+        Returns: {
+          door: string
+          events: number
+          first_of_day: number
+          last_of_day: number
+          people: number
+          person_days: number
+          side: string
+        }[]
+      }
+      access_presence_now: {
+        Args: {
+          p_confirm_hours?: number
+          p_profile: string
+          p_window_hours?: number
+        }
+        Returns: {
+          company_name: string | null
+          entry_at: string | null
+          entry_door: string | null
+          external_id: string | null
+          full_name: string | null
+          identity_id: string | null
+          last_area: string | null
+          last_at: string
+          last_door: string
+          last_side: string | null
+          person_key: string
+          reason: string | null
+          site_name: string | null
+          status: string
+          visitor_identity_id: string | null
+          worker_type: string | null
+        }[]
+      }
+      access_presence_company_summary: {
+        Args: {
+          p_companies?: string[]
+          p_day_start?: string
+          p_external_like?: string
+          p_from: string
+          p_name_like?: string
+          p_profile: string
+          p_sites?: string[]
+          p_time_zone?: string
+          p_to: string
+        }
+        Returns: {
+          company_name: string | null
+          effective_hours: number | null
+          people: number
+          total_hours: number | null
+        }[]
       }
       access_presence_daily: {
         Args: {

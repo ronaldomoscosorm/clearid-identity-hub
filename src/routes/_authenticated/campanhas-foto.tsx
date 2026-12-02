@@ -10,7 +10,7 @@ import {
   type PhotoCampaignResult,
   type PhotoCampaignTarget,
 } from "@/lib/argus-client";
-import { useT } from "@/lib/i18n";
+import { dateLocale, useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -53,7 +53,7 @@ export const Route = createFileRoute("/_authenticated/campanhas-foto")({
 function formatDate(iso?: string | null) {
   if (!iso) return "—";
   try {
-    return new Date(iso).toLocaleString("pt-BR");
+    return new Date(iso).toLocaleString(dateLocale());
   } catch {
     return iso;
   }

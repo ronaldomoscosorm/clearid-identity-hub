@@ -71,7 +71,8 @@ import {
 } from "@/components/ui/alert-dialog";
 import { IdentityThumb } from "@/components/IdentityThumb";
 import { IdentityPictureDialog } from "@/components/IdentityPictureDialog";
-import { useT } from "@/lib/i18n";
+import { dateLocale, useT } from "@/lib/i18n";
+import { DateTimeField } from "@/components/DateTimeField";
 
 const searchSchema = z.object({
   teamId: z.string().optional(),
@@ -733,12 +734,12 @@ function AddMembersDialog({
     }
     const count = selectedList.length;
     const endMsg = endAt
-      ? t("rules.untilDate", { date: new Date(endAt).toLocaleString() })
+      ? t("rules.untilDate", { date: new Date(endAt).toLocaleString(dateLocale()) })
       : t("rules.noEndDate");
     const ok = window.confirm(
       t("rules.confirmAdd", {
         count,
-        start: new Date(startAt).toLocaleString(),
+        start: new Date(startAt).toLocaleString(dateLocale()),
         end: endMsg,
       }),
     );
@@ -894,24 +895,19 @@ function AddMembersDialog({
         <div className="grid gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Label htmlFor="startAt">{t("rules.startDate")}</Label>
-            <Input
-              id="startAt"
-              type="datetime-local"
-              value={startAt}
-              onChange={(e) => setStartAt(e.target.value)}
-            />
+            <DateTimeField id="startAt" value={startAt} onChange={setStartAt} />
           </div>
           <div className="space-y-1">
             <Label htmlFor="endAt">{t("rules.endDate")}</Label>
             <div className="flex gap-2">
               {endAt ? (
                 <>
-                  <Input
+                  <DateTimeField
                     key="endAt-filled"
                     id="endAt"
-                    type="datetime-local"
                     value={endAt}
-                    onChange={(e) => setEndAt(e.target.value)}
+                    onChange={setEndAt}
+                    className="min-w-0 flex-1"
                   />
                   <Button
                     type="button"

@@ -15,7 +15,7 @@ import { SpecialFieldsDialog } from "@/components/SpecialFieldsDialog";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { ATTACHMENT_FIELD_TYPE, pickLang } from "@/lib/custom-fields";
-import { useT } from "@/lib/i18n";
+import { dateLocale, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -101,7 +101,7 @@ function normalize(s?: string | null) {
 function formatDate(iso?: string | null) {
   if (!iso) return "—";
   try {
-    return new Date(iso).toLocaleString("pt-BR");
+    return new Date(iso).toLocaleString(dateLocale());
   } catch {
     return iso;
   }

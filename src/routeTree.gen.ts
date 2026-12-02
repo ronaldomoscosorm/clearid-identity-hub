@@ -25,7 +25,9 @@ import { Route as AuthenticatedIdentitiesRouteImport } from './routes/_authentic
 import { Route as AuthenticatedImportarRouteImport } from './routes/_authenticated/importar'
 import { Route as AuthenticatedImportarEventosRouteImport } from './routes/_authenticated/importar-eventos'
 import { Route as AuthenticatedLayoutFormularioRouteImport } from './routes/_authenticated/layout-formulario'
+import { Route as AuthenticatedLeitorasRouteImport } from './routes/_authenticated/leitoras'
 import { Route as AuthenticatedRegrasRouteImport } from './routes/_authenticated/regras'
+import { Route as AuthenticatedRelatoriosEvacuacaoRouteImport } from './routes/_authenticated/relatorios-evacuacao'
 import { Route as AuthenticatedRelatoriosEventosRouteImport } from './routes/_authenticated/relatorios-eventos'
 import { Route as AuthenticatedRelatoriosPermanenciaRouteImport } from './routes/_authenticated/relatorios-permanencia'
 import { Route as AuthenticatedRelatoriosPessoasRouteImport } from './routes/_authenticated/relatorios-pessoas'
@@ -131,11 +133,22 @@ const AuthenticatedLayoutFormularioRoute =
     path: '/layout-formulario',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedLeitorasRoute = AuthenticatedLeitorasRouteImport.update({
+  id: '/leitoras',
+  path: '/leitoras',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedRegrasRoute = AuthenticatedRegrasRouteImport.update({
   id: '/regras',
   path: '/regras',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedRelatoriosEvacuacaoRoute =
+  AuthenticatedRelatoriosEvacuacaoRouteImport.update({
+    id: '/relatorios-evacuacao',
+    path: '/relatorios-evacuacao',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedRelatoriosEventosRoute =
   AuthenticatedRelatoriosEventosRouteImport.update({
     id: '/relatorios-eventos',
@@ -252,7 +265,9 @@ export interface FileRoutesByFullPath {
   '/importar': typeof AuthenticatedImportarRoute
   '/importar-eventos': typeof AuthenticatedImportarEventosRoute
   '/layout-formulario': typeof AuthenticatedLayoutFormularioRoute
+  '/leitoras': typeof AuthenticatedLeitorasRoute
   '/regras': typeof AuthenticatedRegrasRoute
+  '/relatorios-evacuacao': typeof AuthenticatedRelatoriosEvacuacaoRoute
   '/relatorios-eventos': typeof AuthenticatedRelatoriosEventosRoute
   '/relatorios-permanencia': typeof AuthenticatedRelatoriosPermanenciaRoute
   '/relatorios-pessoas': typeof AuthenticatedRelatoriosPessoasRoute
@@ -285,7 +300,9 @@ export interface FileRoutesByTo {
   '/importar': typeof AuthenticatedImportarRoute
   '/importar-eventos': typeof AuthenticatedImportarEventosRoute
   '/layout-formulario': typeof AuthenticatedLayoutFormularioRoute
+  '/leitoras': typeof AuthenticatedLeitorasRoute
   '/regras': typeof AuthenticatedRegrasRoute
+  '/relatorios-evacuacao': typeof AuthenticatedRelatoriosEvacuacaoRoute
   '/relatorios-eventos': typeof AuthenticatedRelatoriosEventosRoute
   '/relatorios-permanencia': typeof AuthenticatedRelatoriosPermanenciaRoute
   '/relatorios-pessoas': typeof AuthenticatedRelatoriosPessoasRoute
@@ -322,7 +339,9 @@ export interface FileRoutesById {
   '/_authenticated/importar': typeof AuthenticatedImportarRoute
   '/_authenticated/importar-eventos': typeof AuthenticatedImportarEventosRoute
   '/_authenticated/layout-formulario': typeof AuthenticatedLayoutFormularioRoute
+  '/_authenticated/leitoras': typeof AuthenticatedLeitorasRoute
   '/_authenticated/regras': typeof AuthenticatedRegrasRoute
+  '/_authenticated/relatorios-evacuacao': typeof AuthenticatedRelatoriosEvacuacaoRoute
   '/_authenticated/relatorios-eventos': typeof AuthenticatedRelatoriosEventosRoute
   '/_authenticated/relatorios-permanencia': typeof AuthenticatedRelatoriosPermanenciaRoute
   '/_authenticated/relatorios-pessoas': typeof AuthenticatedRelatoriosPessoasRoute
@@ -359,7 +378,9 @@ export interface FileRouteTypes {
     | '/importar'
     | '/importar-eventos'
     | '/layout-formulario'
+    | '/leitoras'
     | '/regras'
+    | '/relatorios-evacuacao'
     | '/relatorios-eventos'
     | '/relatorios-permanencia'
     | '/relatorios-pessoas'
@@ -392,7 +413,9 @@ export interface FileRouteTypes {
     | '/importar'
     | '/importar-eventos'
     | '/layout-formulario'
+    | '/leitoras'
     | '/regras'
+    | '/relatorios-evacuacao'
     | '/relatorios-eventos'
     | '/relatorios-permanencia'
     | '/relatorios-pessoas'
@@ -428,7 +451,9 @@ export interface FileRouteTypes {
     | '/_authenticated/importar'
     | '/_authenticated/importar-eventos'
     | '/_authenticated/layout-formulario'
+    | '/_authenticated/leitoras'
     | '/_authenticated/regras'
+    | '/_authenticated/relatorios-evacuacao'
     | '/_authenticated/relatorios-eventos'
     | '/_authenticated/relatorios-permanencia'
     | '/_authenticated/relatorios-pessoas'
@@ -568,11 +593,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedLayoutFormularioRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/leitoras': {
+      id: '/_authenticated/leitoras'
+      path: '/leitoras'
+      fullPath: '/leitoras'
+      preLoaderRoute: typeof AuthenticatedLeitorasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/regras': {
       id: '/_authenticated/regras'
       path: '/regras'
       fullPath: '/regras'
       preLoaderRoute: typeof AuthenticatedRegrasRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/relatorios-evacuacao': {
+      id: '/_authenticated/relatorios-evacuacao'
+      path: '/relatorios-evacuacao'
+      fullPath: '/relatorios-evacuacao'
+      preLoaderRoute: typeof AuthenticatedRelatoriosEvacuacaoRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/relatorios-eventos': {
@@ -747,7 +786,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedImportarRoute: typeof AuthenticatedImportarRoute
   AuthenticatedImportarEventosRoute: typeof AuthenticatedImportarEventosRoute
   AuthenticatedLayoutFormularioRoute: typeof AuthenticatedLayoutFormularioRoute
+  AuthenticatedLeitorasRoute: typeof AuthenticatedLeitorasRoute
   AuthenticatedRegrasRoute: typeof AuthenticatedRegrasRoute
+  AuthenticatedRelatoriosEvacuacaoRoute: typeof AuthenticatedRelatoriosEvacuacaoRoute
   AuthenticatedRelatoriosEventosRoute: typeof AuthenticatedRelatoriosEventosRoute
   AuthenticatedRelatoriosPermanenciaRoute: typeof AuthenticatedRelatoriosPermanenciaRoute
   AuthenticatedRelatoriosPessoasRoute: typeof AuthenticatedRelatoriosPessoasRoute
@@ -778,7 +819,9 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedImportarRoute: AuthenticatedImportarRoute,
   AuthenticatedImportarEventosRoute: AuthenticatedImportarEventosRoute,
   AuthenticatedLayoutFormularioRoute: AuthenticatedLayoutFormularioRoute,
+  AuthenticatedLeitorasRoute: AuthenticatedLeitorasRoute,
   AuthenticatedRegrasRoute: AuthenticatedRegrasRoute,
+  AuthenticatedRelatoriosEvacuacaoRoute: AuthenticatedRelatoriosEvacuacaoRoute,
   AuthenticatedRelatoriosEventosRoute: AuthenticatedRelatoriosEventosRoute,
   AuthenticatedRelatoriosPermanenciaRoute:
     AuthenticatedRelatoriosPermanenciaRoute,
