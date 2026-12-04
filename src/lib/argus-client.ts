@@ -834,8 +834,11 @@ function sanitizeResourceFilters(value: unknown) {
   });
 }
 
-function normalizeUpdateIdentityPayload(data: IdentityUpsert): Record<string, unknown> {
-  assertWorkerTypeCode(data.workerTypeCode);
+function normalizeUpdateIdentityPayload(
+  data: IdentityUpsert,
+  opts: { requireWorkerType?: boolean } = {},
+): Record<string, unknown> {
+  if (opts.requireWorkerType !== false) assertWorkerTypeCode(data.workerTypeCode);
   if (!data.eTag) {
     throw new ArgusApiError({
       status: 0,
@@ -2077,6 +2080,38 @@ export const argusApi = {
 
   activateIdentity: (id: string) =>
     argusFetch<void>(`/api/identities/${encodeURIComponent(id)}/activate`, { method: "POST" }),
+
+  /**
+   * Grava (ISO UTC) ou remove (null) a expiração do controle de acesso
+   * (systemData.expirationDateUtc). O PUT do ClearID é um replace completo:
+   * reenvia a identidade atual e omite o campo para remover. Não exige tipo
+   * de trabalhador — só a data muda.
+   */
+  setAccessExpiration: async (id: string, expirationUtc: string | null) => {
+    const current = await argusApi.getIdentity(id);
+    const payload = normalizeUpdateIdentityPayload(
+      {
+        ...clearIdToFormValues(current),
+        identityType: current.identityType ?? "Employee",
+        eTag: current.eTag,
+        description: current.description ?? undefined,
+        countryCode: current.countryCode ?? undefined,
+        culture: current.culture ?? undefined,
+        middleName: current.middleName ?? undefined,
+        displayName: current.displayName ?? undefined,
+        privateData: current.privateData ?? undefined,
+        companyData: current.companyData ?? undefined,
+        systemData: { ...(current.systemData ?? {}), expirationDateUtc: expirationUtc },
+      },
+      { requireWorkerType: false },
+    );
+    return unwrap<ClearIdIdentity>(
+      argusFetch(`/api/identities/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      }),
+    );
+  },
 
   /**
    * Solicita a sincronização das identidades com os sistemas integrados.

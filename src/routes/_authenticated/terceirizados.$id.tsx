@@ -12,6 +12,11 @@ import {
   type SiteFieldValue,
 } from "@/lib/supabase-mirror";
 import { dateLocale, useT } from "@/lib/i18n";
+import {
+  AccessExpirationLine,
+  AccessExpiredBadge,
+  accessExpirationOf,
+} from "@/components/AccessExpiration";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IdentityForm } from "@/components/IdentityForm";
@@ -172,6 +177,7 @@ function IdentityDetail() {
   });
 
   const isActive = String(query.data?.status ?? "").toLowerCase() === "active";
+  const accessExpiration = accessExpirationOf(query.data);
   const activationDate = (() => {
     const creds = credentialsQuery.data ?? [];
     const dates = creds
@@ -214,6 +220,7 @@ function IdentityDetail() {
             <span>{fmtDate(activationDate)}</span>
           </p>
         )}
+        {query.data && <AccessExpirationLine identity={query.data} syncSiteId={scopeSiteId} />}
       </div>
 
       {query.isLoading ? (
@@ -282,6 +289,8 @@ function IdentityDetail() {
           }}
           onCancel={() => navigate({ to: "/terceirizados" })}
           statusBadge={
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <AccessExpiredBadge expiration={accessExpiration} />
             <span
               aria-label={isActive ? t("contractorDetail.active") : t("contractorDetail.inactive")}
               title={isActive ? t("contractorDetail.active") : t("contractorDetail.inactive")}
@@ -298,6 +307,7 @@ function IdentityDetail() {
               />
               {isActive ? t("contractorDetail.active") : t("contractorDetail.inactive")}
             </span>
+            </div>
           }
           extraActions={
             <>

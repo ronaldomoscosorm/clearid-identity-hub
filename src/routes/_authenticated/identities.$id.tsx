@@ -17,6 +17,11 @@ import { applySaveGuard, type SaveGuard } from "@/lib/save-guard";
 import { saveIdentityAttachments, type PendingAttachment } from "@/lib/attachments";
 import { clearIdToFormValues } from "@/lib/argus-client";
 import { useT } from "@/lib/i18n";
+import {
+  AccessExpirationLine,
+  AccessExpiredBadge,
+  accessExpirationOf,
+} from "@/components/AccessExpiration";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { IdentityForm } from "@/components/IdentityForm";
@@ -217,16 +222,16 @@ function IdentityDetail() {
       // Re-mirror (mantém cache fresco após alterações; mirror/company/workerType
       // já foram gravados na etapa atomic dentro de updateIdentityAtomic).
       // Best-effort — falha aqui não interrompe o fluxo pós-save.
-      mirrorIdentities([updated]).catch((err) =>
-        console.error("[mirror] falha pós-update:", err),
-      );
+      mirrorIdentities([updated]).catch((err) => console.error("[mirror] falha pós-update:", err));
       await saveIdentityCustomFields(id, vars.siteFieldValues);
       // Guarda de gravação: afastamento em vigor ou validade vencida inativa a
       // pessoa; regularização de validade reativa quem foi inativado pela guarda.
       try {
         const action = await applySaveGuard(id, vars.guard, updated.status ?? query.data?.status);
         if (action === "deactivated") {
-          toast.warning(t("identityForm.guard.deactivated", { reason: vars.guard.reason ?? "" }), { duration: 12000 });
+          toast.warning(t("identityForm.guard.deactivated", { reason: vars.guard.reason ?? "" }), {
+            duration: 12000,
+          });
         } else if (action === "activated") {
           toast.success(t("identityForm.guard.activated"));
         }
@@ -284,6 +289,7 @@ function IdentityDetail() {
 
   const isActive = String(query.data?.status ?? "").toLowerCase() === "active";
   const isToggling = deactivate.isPending || activate.isPending;
+  const accessExpiration = accessExpirationOf(query.data);
 
   return (
     <div className="space-y-6">
@@ -306,6 +312,7 @@ function IdentityDetail() {
             <span className="font-mono text-[10px] opacity-70">({identitySiteId})</span>
           </p>
         )}
+        {query.data && <AccessExpirationLine identity={query.data} syncSiteId={scopeSiteId} />}
       </div>
 
       {query.isLoading ? (
@@ -347,7 +354,15 @@ function IdentityDetail() {
               },
             }}
             submitting={update.isPending}
-            onSubmit={(data, siteFieldValues, companyId, workerTypeId, _photo, attachments, guard) => {
+            onSubmit={(
+              data,
+              siteFieldValues,
+              companyId,
+              workerTypeId,
+              _photo,
+              attachments,
+              guard,
+            ) => {
               const original = query.data!;
               // ClearID PUT é um replace completo. Preservamos os campos que
               // não estão no formulário para evitar 400 (Falha ao atualizar
@@ -371,22 +386,25 @@ function IdentityDetail() {
             }}
             onCancel={() => navigate({ to: "/identities" })}
             statusBadge={
-              <span
-                aria-label={isActive ? t("identityDetail.active") : t("identityDetail.inactive")}
-                title={isActive ? t("identityDetail.active") : t("identityDetail.inactive")}
-                className={`inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-1 text-xs font-bold uppercase tracking-wide shadow-sm sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-sm ${
-                  isActive
-                    ? "border-green-700 bg-green-600 text-white dark:border-green-400 dark:bg-green-500"
-                    : "border-red-700 bg-red-600 text-white dark:border-red-400 dark:bg-red-500"
-                }`}
-              >
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <AccessExpiredBadge expiration={accessExpiration} />
                 <span
-                  className={`inline-block h-2 w-2 rounded-full bg-white ring-2 ring-white/40 sm:h-2.5 sm:w-2.5 ${
-                    isActive ? "animate-pulse" : ""
+                  aria-label={isActive ? t("identityDetail.active") : t("identityDetail.inactive")}
+                  title={isActive ? t("identityDetail.active") : t("identityDetail.inactive")}
+                  className={`inline-flex items-center gap-1.5 rounded-full border-2 px-2.5 py-1 text-xs font-bold uppercase tracking-wide shadow-sm sm:gap-2 sm:px-3.5 sm:py-1.5 sm:text-sm ${
+                    isActive
+                      ? "border-green-700 bg-green-600 text-white dark:border-green-400 dark:bg-green-500"
+                      : "border-red-700 bg-red-600 text-white dark:border-red-400 dark:bg-red-500"
                   }`}
-                />
-                {isActive ? t("identityDetail.active") : t("identityDetail.inactive")}
-              </span>
+                >
+                  <span
+                    className={`inline-block h-2 w-2 rounded-full bg-white ring-2 ring-white/40 sm:h-2.5 sm:w-2.5 ${
+                      isActive ? "animate-pulse" : ""
+                    }`}
+                  />
+                  {isActive ? t("identityDetail.active") : t("identityDetail.inactive")}
+                </span>
+              </div>
             }
             extraActions={
               <>
