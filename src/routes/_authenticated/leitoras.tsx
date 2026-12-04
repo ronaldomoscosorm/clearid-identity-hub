@@ -60,6 +60,8 @@ interface ReaderRow {
   /** Classificação gravada no catálogo; null = não classificada (vale a do lado). */
   direction: Direction | null;
   siteName: string | null;
+  /** Site da leitora para a separação por cliente: o gravado ou, na falta, o do código da porta. */
+  site: string | null;
   /** Parcela (0–1) dos dias de uso em que a leitora foi a primeira/última leitura do dia da pessoa. */
   usage: { first: number; last: number } | null;
   suggestion: Direction | null;
@@ -87,6 +89,19 @@ const asDirection = (v: string | null | undefined): Direction | null =>
   v === "entry" || v === "exit" || v === "ignore" ? v : null;
 
 const keyOf = (door: string, side: string) => `${door}\u0000${side}`;
+
+/** Só letras e números, em minúsculas, para "ALP-1" e "ALP1" casarem. */
+const alnum = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+/** Código no fim do nome do site: "LA-BR-Alphaville (ALP-1)" → "alp1". */
+const siteCode = (name: string) => {
+  const m = name.match(/\(([^)]+)\)\s*$/);
+  return m ? alnum(m[1]) : "";
+};
+/** Código no início do nome da porta: "ALP1-PT Vidro", "FMA1 - Cancela" → "alp1", "fma1". */
+const doorCode = (door: string) => {
+  const m = door.match(/^\s*([A-Za-z]{2,}-?\d+)\b/);
+  return m ? alnum(m[1]) : "";
+};
 
 /**
  * Sugestão pelo uso: leitora de perímetro é a primeira (entrada) ou a última (saída)
@@ -123,7 +138,7 @@ function ReadersPage() {
   const { t, lang } = useT();
   const qc = useQueryClient();
   const activeProfile = useActiveProfile();
-  const { filterSites } = useUserScope();
+  const { filterSites, restrictByUser } = useUserScope();
   const { canUpdate } = usePermissions("leitoras");
 
   const [search, setSearch] = useState("");
@@ -190,8 +205,44 @@ function ReadersPage() {
     enabled: Boolean(activeProfile),
     staleTime: 5 * 60 * 1000,
   });
+  // Se o ClearID falhar, valem os sites que aparecem nos eventos do cliente.
+  const eventSitesQuery = useQuery({
+    queryKey: ["access-events-catalog", activeProfile],
+    queryFn: async (): Promise<{ sites: string[] }> => {
+      const { data, error } = await supabase.rpc("access_events_catalog", {
+        p_profile: activeProfile,
+      });
+      if (error) throw new Error(error.message);
+      return { sites: ((data ?? {}) as { sites?: string[] }).sites ?? [] };
+    },
+    enabled: Boolean(activeProfile),
+    staleTime: 5 * 60 * 1000,
+  });
+  const sitesLoading = sitesQuery.isLoading || eventSitesQuery.isLoading;
 
-  const rows = useMemo((): ReaderRow[] => {
+  const knownSites = useMemo(
+    (): { name: string; siteId?: string }[] =>
+      sitesQuery.data?.map((st) => ({ name: st.name, siteId: st.siteId })) ??
+      (eventSitesQuery.data?.sites ?? []).map((name) => ({ name })),
+    [sitesQuery.data, eventSitesQuery.data],
+  );
+  // Sites do cliente ativo liberados para o usuário (mesma regra dos relatórios).
+  const allowedSites = useMemo(
+    () =>
+      new Set(
+        filterSites(knownSites, activeProfile)
+          .map((st) => st.name)
+          .filter(Boolean),
+      ),
+    [knownSites, filterSites, activeProfile],
+  );
+
+  const allRows = useMemo((): ReaderRow[] => {
+    const siteByCode = new Map<string, string>();
+    for (const st of knownSites) {
+      const code = siteCode(st.name);
+      if (code && !siteByCode.has(code)) siteByCode.set(code, st.name);
+    }
     const catalog = new Map((catalogQuery.data ?? []).map((c) => [keyOf(c.door, c.side), c]));
     const usage = new Map((usageQuery.data ?? []).map((u) => [keyOf(u.door, u.side), u]));
     return (readersQuery.data ?? []).map((r) => {
@@ -209,25 +260,28 @@ function ReadersPage() {
         bySide: asDirection(r.direction_by_side),
         direction: asDirection(c?.direction),
         siteName: c?.site_name ?? null,
+        site: c?.site_name ?? siteByCode.get(doorCode(door)) ?? null,
         usage: u && u.person_days >= MIN_SAMPLE ? { first, last } : null,
         suggestion: u ? suggest(u.person_days, first, last) : null,
       };
     });
-  }, [readersQuery.data, catalogQuery.data, usageQuery.data]);
+  }, [readersQuery.data, catalogQuery.data, usageQuery.data, knownSites]);
+
+  // Separação por cliente: só as leitoras dos sites liberados. A leitora sem site
+  // identificado continua visível, para que o site possa ser informado.
+  const rows = useMemo(
+    () =>
+      restrictByUser ? allRows.filter((r) => r.site === null || allowedSites.has(r.site)) : allRows,
+    [allRows, restrictByUser, allowedSites],
+  );
+  const noSites = restrictByUser && !sitesLoading && allowedSites.size === 0;
 
   const siteOptions = useMemo(() => {
-    const names = new Set(
-      filterSites(
-        (sitesQuery.data ?? []).map((st) => ({ name: st.name, siteId: st.siteId })),
-        activeProfile,
-      )
-        .map((st) => st.name)
-        .filter(Boolean),
-    );
+    const names = new Set(allowedSites);
     // Sites já gravados continuam escolhíveis mesmo fora da lista do ClearID.
     for (const r of rows) if (r.siteName) names.add(r.siteName);
     return [...names].sort((a, b) => a.localeCompare(b, lang));
-  }, [sitesQuery.data, filterSites, activeProfile, rows, lang]);
+  }, [allowedSites, rows, lang]);
 
   const filtered = useMemo(
     () =>
@@ -236,7 +290,7 @@ function ReadersPage() {
         const classOk =
           classFilter === ALL ||
           (classFilter === PENDING ? r.direction === null : r.direction === classFilter);
-        return classOk && (siteFilter === ALL || r.siteName === siteFilter);
+        return classOk && (siteFilter === ALL || r.site === siteFilter);
       }),
     [rows, search, classFilter, siteFilter],
   );
@@ -297,7 +351,8 @@ function ReadersPage() {
       direction: r.bySide ? directionLabel(r.bySide).toLowerCase() : t("readers.noDirection"),
     });
   const pct = (v: number) => Math.round(v * 100);
-  const loading = readersQuery.isLoading || catalogQuery.isLoading;
+  const loading =
+    readersQuery.isLoading || catalogQuery.isLoading || (restrictByUser && sitesLoading);
   const locked = !canUpdate || save.isPending;
 
   return (
@@ -396,7 +451,11 @@ function ReadersPage() {
             </div>
           ) : filtered.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              {rows.length === 0 ? t("readers.empty") : t("readers.noMatch")}
+              {noSites
+                ? t("readers.noSites")
+                : rows.length === 0
+                  ? t("readers.empty")
+                  : t("readers.noMatch")}
             </p>
           ) : (
             <>
@@ -451,15 +510,17 @@ function ReadersPage() {
                               <Badge variant="outline" className="whitespace-nowrap">
                                 {directionLabel(r.suggestion)}
                               </Badge>
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 px-2"
-                                disabled={locked}
-                                onClick={() => change(r, { direction: r.suggestion })}
-                              >
-                                {t("readers.apply")}
-                              </Button>
+                              {r.direction === null && (
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="h-7 px-2"
+                                  disabled={locked}
+                                  onClick={() => change(r, { direction: r.suggestion })}
+                                >
+                                  {t("readers.apply")}
+                                </Button>
+                              )}
                             </div>
                           )}
                         </TableCell>

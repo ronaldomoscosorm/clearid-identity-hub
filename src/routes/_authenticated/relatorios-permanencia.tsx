@@ -253,13 +253,12 @@ function PresenceReportPage() {
 
   // Empresas cadastradas no cliente: a do relatório é a vinculada à pessoa no cadastro.
   const companiesQuery = useQuery({
-    queryKey: ["companies-names", activeProfile],
+    queryKey: ["report-companies", activeProfile],
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("companies")
-        .select("id, name")
-        .eq("profile", activeProfile)
-        .order("name", { ascending: true });
+      // Empresas cadastradas + empresas do ClearID dos colaboradores com eventos.
+      const { data, error } = await supabase.rpc("access_report_companies", {
+        p_profile: activeProfile,
+      });
       if (error) throw new Error(error.message);
       return data ?? [];
     },
@@ -348,6 +347,7 @@ function PresenceReportPage() {
       [t("reportPresence.col.person")]: r.full_name ?? "",
       [t("reportPresence.col.externalId")]: r.external_id ?? "",
       [t("reportPresence.col.company")]: r.company_name ?? "",
+      [t("reportPresence.col.workerType")]: r.worker_type ?? "",
       [t("reportPresence.col.identityId")]: r.identity_id ?? "",
       [t("reportPresence.col.firstEntry")]: r.first_entry_at
         ? new Date(r.first_entry_at).toLocaleString(locale)
@@ -775,6 +775,7 @@ function PresenceReportPage() {
                         <TableHead>{t("reportPresence.col.person")}</TableHead>
                         <TableHead>{t("reportPresence.col.externalId")}</TableHead>
                         <TableHead>{t("reportPresence.col.company")}</TableHead>
+                        <TableHead>{t("reportPresence.col.workerType")}</TableHead>
                         <TableHead>{t("reportPresence.col.firstEntry")}</TableHead>
                         <TableHead>{t("reportPresence.col.lastExit")}</TableHead>
                         <TableHead className="text-right">
@@ -799,6 +800,7 @@ function PresenceReportPage() {
                               {r.external_id ?? "—"}
                             </TableCell>
                             <TableCell>{r.company_name ?? "—"}</TableCell>
+                            <TableCell>{r.worker_type ?? "—"}</TableCell>
                             <TableCell className="whitespace-nowrap">
                               {r.first_entry_at
                                 ? fmtMoment(r.first_entry_at, r.work_date)

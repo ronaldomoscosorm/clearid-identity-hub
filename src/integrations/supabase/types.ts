@@ -482,6 +482,7 @@ export type Database = {
         // locais (company_id, worker_type_id). Nenhuma PII nativa aqui.
         Row: {
           account_id: string | null
+          clearid_company_name: string | null
           company_id: string | null
           created_at: string
           etag: string | null
@@ -493,6 +494,7 @@ export type Database = {
         }
         Insert: {
           account_id?: string | null
+          clearid_company_name?: string | null
           company_id?: string | null
           created_at?: string
           etag?: string | null
@@ -504,6 +506,7 @@ export type Database = {
         }
         Update: {
           account_id?: string | null
+          clearid_company_name?: string | null
           company_id?: string | null
           created_at?: string
           etag?: string | null
@@ -1202,11 +1205,34 @@ export type Database = {
           source_file: string | null
           time_zone: string | null
           visitor_identity_id: string | null
+          worker_type: string | null
         }
+      worker_type_defaults: {
+        Row: {
+          id: string | null
+          name: string | null
+          profile: string | null
+        }
+        Relationships: []
+      }
         Relationships: []
       }
     }
     Functions: {
+      access_events_people: {
+        Args: { p_profile: string }
+        Returns: {
+          clearid_company_name: string | null
+          identity_id: string
+          registered: boolean
+        }[]
+      }
+      access_report_companies: {
+        Args: { p_profile: string }
+        Returns: {
+          name: string
+        }[]
+      }
       access_events_catalog: {
         Args: { p_profile: string }
         Returns: Json
@@ -1304,6 +1330,7 @@ export type Database = {
           unpaired_entries: number
           unpaired_exits: number
           work_date: string
+          worker_type: string | null
         }[]
       }
     }

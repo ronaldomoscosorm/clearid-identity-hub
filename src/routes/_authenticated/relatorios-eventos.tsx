@@ -61,6 +61,7 @@ type ExportEventRow = Pick<
   | "full_name"
   | "external_id"
   | "company_name"
+  | "worker_type"
   | "identity_id"
   | "credential"
   | "home_site_name"
@@ -76,6 +77,7 @@ type SortKey =
   | "full_name"
   | "external_id"
   | "company_name"
+  | "worker_type"
   | "home_site_name"
   | "area_name";
 
@@ -94,6 +96,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "full_name", label: "reportEvents.col.person" },
   { key: "external_id", label: "reportEvents.col.externalId" },
   { key: "company_name", label: "reportEvents.col.company" },
+  { key: "worker_type", label: "reportEvents.col.workerType" },
   { key: "home_site_name", label: "reportEvents.col.site" },
   { key: "area_name", label: "reportEvents.col.area" },
 ];
@@ -139,7 +142,7 @@ const EXPORT_BATCH = 5_000;
 /** Máximo de linhas de dados em uma planilha do Excel (1.048.576 menos o cabeçalho). */
 const XLSX_MAX_ROWS = 1_048_575;
 const EXPORT_COLUMNS =
-  "id,event_timestamp,event_name,door,side,full_name,external_id,company_name,identity_id,credential,home_site_name,area_name";
+  "id,event_timestamp,event_name,door,side,full_name,external_id,company_name,worker_type,identity_id,credential,home_site_name,area_name";
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Data local no formato aceito por <input type="datetime-local"> (sem segundos). */
@@ -465,6 +468,7 @@ function AccessEventsReportPage() {
       [t("reportEvents.col.person")]: e.full_name ?? "",
       [t("reportEvents.col.externalId")]: e.external_id ?? "",
       [t("reportEvents.col.company")]: e.company_name ?? "",
+      [t("reportEvents.col.workerType")]: e.worker_type ?? "",
       [t("reportEvents.col.identityId")]: e.identity_id ?? "",
       [t("reportEvents.col.credential")]: e.credential ?? "",
       [t("reportEvents.col.site")]: e.home_site_name ?? "",
@@ -823,6 +827,7 @@ function AccessEventsReportPage() {
                             {e.external_id ?? "—"}
                           </TableCell>
                           <TableCell>{e.company_name ?? "—"}</TableCell>
+                          <TableCell>{e.worker_type ?? "—"}</TableCell>
                           <TableCell>{e.home_site_name ?? "—"}</TableCell>
                           <TableCell>{e.area_name ?? "—"}</TableCell>
                         </TableRow>

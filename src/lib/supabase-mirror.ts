@@ -1,7 +1,8 @@
 // Shadow (LGPD) de identidades no Supabase.
 //
 // A tabela `public.identities` NÃO contém mais PII: só o link identity_id (do
-// ClearID) + metadados locais (company_id, worker_type_id). PII nativa (nome,
+// ClearID) + metadados locais (company_id, worker_type_id) e o nome da empresa do
+// ClearID (clearid_company_name, usado nos relatórios de acesso). PII nativa (nome,
 // e-mail, telefone, endereço, aniversário, vínculo corporativo, systemData)
 // vive apenas no ClearID e é buscada em runtime por lá.
 //
@@ -26,6 +27,13 @@ function toShadowRow(i: ClearIdIdentity): IdentityInsert {
   };
 }
 
+/** Empresa gravada no ClearID: `companyData.companyName` (detalhe) ou `companyName` (hit da busca). */
+function clearIdCompanyName(i: ClearIdIdentity): string | null {
+  const root = i as unknown as { companyName?: string | null };
+  const nested = (i.companyData as { companyName?: string | null } | null | undefined)?.companyName;
+  return (nested ?? root.companyName ?? "").trim() || null;
+}
+
 /**
  * Cria/atualiza a shadow row da identidade no Supabase (só o link identity_id
  * e metadados leves; nenhum campo de PII).
@@ -35,13 +43,23 @@ function toShadowRow(i: ClearIdIdentity): IdentityInsert {
  */
 export async function mirrorIdentities(items: ClearIdIdentity[]): Promise<void> {
   if (!items?.length) return;
-  const rows = items.filter((i) => i.identityId).map(toShadowRow);
-  if (!rows.length) return;
+  const valid = items.filter((i) => i.identityId);
+  if (!valid.length) return;
 
-  const { error } = await supabase
-    .from("identities")
-    .upsert(rows, { onConflict: "identity_id" });
-  if (error) throw new Error(`Falha ao criar shadow da identidade: ${error.message}`);
+  // A empresa do ClearID (usada nos relatórios para Colaborador) só é gravada quando veio na
+  // resposta: lotes separados para que a ausência do campo não apague o valor já guardado.
+  const withCompany: IdentityInsert[] = [];
+  const withoutCompany: IdentityInsert[] = [];
+  for (const i of valid) {
+    const company = clearIdCompanyName(i);
+    if (company) withCompany.push({ ...toShadowRow(i), clearid_company_name: company });
+    else withoutCompany.push(toShadowRow(i));
+  }
+  for (const rows of [withCompany, withoutCompany]) {
+    if (!rows.length) continue;
+    const { error } = await supabase.from("identities").upsert(rows, { onConflict: "identity_id" });
+    if (error) throw new Error(`Falha ao criar shadow da identidade: ${error.message}`);
+  }
 }
 
 export type SiteFieldValue = { site_custom_field_id: string; value: string | null };
