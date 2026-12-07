@@ -36,6 +36,12 @@
       "port": 5173
     },
     {
+      "name": "propostas",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": ["-m", "http.server", "8091", "--directory", "docs/propostas"],
+      "port": 8091
+    },
+    {
       "name": "argus-clearid-api",
       "runtimeExecutable": "env",
       "runtimeArgs": [

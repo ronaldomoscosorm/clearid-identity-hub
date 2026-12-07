@@ -10,6 +10,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { dateLocale, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useUserScope } from "@/lib/user-scope";
+import { PresenceGateScene } from "@/components/PresenceGateScene";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -579,6 +580,15 @@ function EvacuationReportPage() {
             )}
             <span>{t("reportEvac.window", { hours: WINDOW_HOURS })}</span>
           </p>
+
+          <Card>
+            <CardContent className="pt-6">
+              <PresenceGateScene
+                people={inside.length}
+                siteName={siteSel !== ALL ? siteSel : null}
+              />
+            </CardContent>
+          </Card>
 
           <Card>
             <CardHeader>
