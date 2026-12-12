@@ -28,6 +28,37 @@ pacotes recém-publicados e nenhuma exceção entra sem confirmação do usuári
 - `supabase/migrations/` — SQL do banco (`AAAAMMDDHHMMSS_descricao.sql`); o usuário executa no Supabase
 - `docs/manual/` — Manual do Usuário (.docx e .pdf)
 
+## Mapa do código (12/12/2026)
+`src/` tem 168 arquivos TS/TSX: 40 rotas, 43 em `lib`, 29 componentes próprios e 46 do shadcn em `components/ui`.
+
+Arquivos de que quase tudo depende (mudança aqui pede `npx tsc --noEmit` no projeto inteiro):
+- `lib/argus-client.ts` — 2.738 linhas, importado por 51 arquivos; concentra todos os tipos e chamadas da API
+- `lib/i18n.ts` — 55 importadores; junta `i18n-dict.ts` (manual) e `i18n-generated.ts` (gerado)
+- `integrations/supabase/client.ts` — 39 importadores: 20 telas, 6 componentes e 12 módulos de `lib`. Não há camada de dados: as telas consultam e gravam no Supabase direto
+- `components/AppShell.tsx` — 837 linhas; é onde cliente, site, menu, escopo e padrões do usuário se encontram
+
+Camadas de `lib` (a dependência corre de cima para baixo):
+- Base: `argus-env`, `sso-token`, `portal-auth`, `active-site`
+- Clientes de API: `argus-client`, `corporatedata-client`
+- Sessão e permissão: `current-user` → `menu-tree` → `permissions`, `user-scope`; `tech-auth` abre a sessão técnica do Supabase
+- Regras de gravação: `default-rule`, `save-guard` (afastamento, férias, validades), `identity-atomic` (grava pessoa no ClearID e no Supabase com compensação), `supabase-mirror` (espelho das pessoas no Supabase)
+- Configuração por cliente: `client-settings`, `user-defaults`, `form-layout`, `special-fields`, `custom-fields`, `identity-labels`, `branding`
+- `audit.ts` — toda gravação direta no Supabase registra auditoria com `auditSave` / `auditDelete`
+
+Formulários compartilhados (alterar um muda todas as telas que o usam):
+- `IdentityForm.tsx` (1.842 linhas) — `identities.new`, `identities.$id`, `terceirizados.$id`
+- `VisitForm.tsx` (1.209 linhas) — `visitas.nova`, `visitas.$id`, `visita-express.index`, `visita-express.$id`
+- `CompanyForm.tsx` — as três telas de `empresas`
+- `CredentialsDialog.tsx` — pessoa, terceirizado, lista de visitas e `VisitForm`
+- `IdentityPicturePanel.tsx` — foto da pessoa, usado também por `PhotoCapture` e `IdentityPictureDialog`
+
+Grupos de telas que andam juntos:
+- Relatórios de acesso (`relatorios-eventos`, `relatorios-permanencia`, `relatorios-evacuacao`) — mesmas views, `access-area-sites` e `user-scope`; correção em um costuma valer para os três
+- Campos e layout (`campos-personalizados`, `campos-do-site`, `layout-formulario`, `tipos-trabalhador`, `apelidos`) — gravam no Supabase e alimentam o `IdentityForm`
+- `importar.tsx` (1.536 linhas) + `lib/import-file.ts` — importação de pessoas por planilha
+
+Sem uso hoje (conferir antes de apagar): `lib/scsaas-client.ts`, `integrations/supabase/auth-middleware.ts`, `integrations/supabase/client.server.ts` e 20 dos 46 componentes de `components/ui`.
+
 ## Cliente e site em efeito
 - `useActiveProfile()` devolve o cliente (conta ClearID); `useDefaultSiteId()`, o site escolhido no cabeçalho ou o padrão do usuário
 - `argusFetch` envia o cliente em `X-ClearId-Environment` e o site em `siteId` + `X-Site-Id`; `allSites: true` consulta sem site
