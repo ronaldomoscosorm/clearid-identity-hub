@@ -261,8 +261,8 @@ export function VisitForm({
 }: {
   express?: boolean;
   initial?: VisitInitial;
-  /** Conteúdo exibido logo abaixo do título, antes do formulário. */
-  afterHeader?: ReactNode;
+  /** Conteúdo exibido logo abaixo do título, antes do formulário; recebe o site escolhido. */
+  afterHeader?: (siteId: string) => ReactNode;
 }) {
   const { t } = useT();
   const qc = useQueryClient();
@@ -293,6 +293,12 @@ export function VisitForm({
   useEffect(() => {
     if (!editing && defaultSite) setSiteId(defaultSite);
   }, [editing, defaultSite]);
+  // Ao trocar de cliente, o site escolhido era do cliente anterior e deixa de valer.
+  const [siteProfile, setSiteProfile] = useState(visitActiveProfile);
+  if (siteProfile !== visitActiveProfile) {
+    setSiteProfile(visitActiveProfile);
+    if (!editing) setSiteId(defaultSite ?? "");
+  }
   // Padrão: início = agora, término = agora + 12h (ambos editáveis).
   const [start, setStart] = useState(() => initial?.start ?? toLocalInput(new Date()));
   const [end, setEnd] = useState(() => initial?.end ?? defaultEnd(new Date()));
@@ -694,7 +700,7 @@ export function VisitForm({
         </div>
       )}
 
-      {afterHeader}
+      {afterHeader?.(siteId)}
 
       {/* Seletor de modo (Fluxo A x Fluxo B) — Visita Express e edição não têm check-in. */}
       {!express && !editing && (

@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, Clock, FileSpreadsheet, Printer, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
-import { argusApi, useActiveProfile } from "@/lib/argus-client";
+import { argusApi, useActiveProfile, useDefaultSiteId } from "@/lib/argus-client";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 import { dateLocale, useT } from "@/lib/i18n";
@@ -41,9 +41,6 @@ export const Route = createFileRoute("/_authenticated/relatorios-evacuacao")({
 
 type PresentRow = Database["public"]["Functions"]["access_presence_now"]["Returns"][number];
 type GroupBy = "company" | "door";
-
-/** Valor do item "Todos" no dropdown (o Select não aceita valor vazio). */
-const ALL = "__all__";
 
 const BATCH = 1000;
 /** Acessos considerados: últimas N horas. */
@@ -128,7 +125,8 @@ function EvacuationReportPage() {
   // Mesma regra do topbar: usuário real só vê os sites com grant para o cliente ativo.
   const { filterSites, restrictByUser } = useUserScope();
 
-  const [siteSel, setSiteSel] = useState<string>(ALL);
+  // O site do relatório é o escolhido no topo da página.
+  const headerSiteId = useDefaultSiteId();
   const [groupBy, setGroupBy] = useState<GroupBy>("company");
   // Relógio da tela, para a idade dos dados andar sem nova consulta.
   const [now, setNow] = useState(() => Date.now());
@@ -136,10 +134,6 @@ function EvacuationReportPage() {
     const id = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => window.clearInterval(id);
   }, []);
-  useEffect(() => {
-    setSiteSel(ALL);
-  }, [activeProfile]);
-
   const sitesQuery = useQuery({
     queryKey: ["clearid-sites", activeProfile],
     queryFn: () => argusApi.listSites(),
@@ -172,17 +166,32 @@ function EvacuationReportPage() {
     return [...names].sort((a, b) => a.localeCompare(b, lang));
   }, [sitesQuery.data, catalogQuery.data, filterSites, activeProfile, lang]);
 
-  // "Todos" para usuário com escopo = todos os sites que ele pode ver.
+  // Nome do site do topo (os acessos são filtrados pelo nome); usuário com escopo só
+  // filtra por um site que ele pode ver.
+  const headerSite = headerSiteId
+    ? sitesQuery.data?.find((st) => st.siteId.toLowerCase() === headerSiteId.toLowerCase())?.name
+    : undefined;
+  const siteName =
+    headerSite && (!restrictByUser || siteOptions.includes(headerSite)) ? headerSite : null;
+  // Sem site no topo = todos; para usuário com escopo, todos os sites que ele pode ver.
   const sites = useMemo(
-    () => (siteSel !== ALL ? [siteSel] : restrictByUser ? siteOptions : []),
-    [siteSel, restrictByUser, siteOptions],
+    () => (siteName ? [siteName] : restrictByUser ? siteOptions : []),
+    [siteName, restrictByUser, siteOptions],
   );
   const noSites = restrictByUser && !sitesLoading && siteOptions.length === 0;
+  // Com site no topo, é preciso a lista de sites do ClearID para saber o nome dele.
+  const sitePending = Boolean(headerSiteId) && sitesQuery.isLoading;
+  const siteUnresolved = Boolean(headerSiteId) && sitesQuery.isError;
   // O site de cada pessoa é o da área do acesso (regra do banco); a relação área → site
   // é atualizada a partir do ClearID antes de listar.
   const areaSync = useAreaSitesSync(activeProfile);
   const ready =
-    Boolean(activeProfile) && !noSites && (!restrictByUser || !sitesLoading) && areaSync.settled;
+    Boolean(activeProfile) &&
+    !noSites &&
+    !sitePending &&
+    !siteUnresolved &&
+    (!restrictByUser || !sitesLoading) &&
+    areaSync.settled;
 
   const listQuery = useQuery({
     queryKey: ["access-presence-now", activeProfile, sites],
@@ -263,7 +272,7 @@ function EvacuationReportPage() {
       }));
   };
 
-  const siteLabel = siteSel === ALL ? t("reportEvac.allSites") : siteSel;
+  const siteLabel = siteName ?? t("reportEvac.allSites");
   const stamp = () => {
     const d = new Date();
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}`;
@@ -434,7 +443,8 @@ function EvacuationReportPage() {
     </div>
   );
 
-  const loading = listQuery.isLoading || !areaSync.settled || (restrictByUser && sitesLoading);
+  const loading =
+    listQuery.isLoading || !areaSync.settled || sitePending || (restrictByUser && sitesLoading);
   const hasData = listQuery.isSuccess;
 
   return (
@@ -483,20 +493,10 @@ function EvacuationReportPage() {
         <CardContent className="flex flex-col gap-4 pt-6 md:flex-row md:items-end md:justify-between">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="ev-site">{t("reportEvac.col.site")}</Label>
-              <Select value={siteSel} onValueChange={setSiteSel} disabled={sitesLoading}>
-                <SelectTrigger id="ev-site" className="w-full sm:w-64">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value={ALL}>{t("reportEvac.allSites")}</SelectItem>
-                  {siteOptions.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Label>{t("reportEvac.col.site")}</Label>
+              <div className="flex h-9 w-full items-center rounded-md border bg-muted/40 px-3 text-sm sm:w-64">
+                <span className="truncate">{sitePending ? "…" : siteLabel}</span>
+              </div>
             </div>
             <div className="space-y-2">
               <Label htmlFor="ev-group">{t("reportEvac.groupBy")}</Label>
@@ -536,6 +536,11 @@ function EvacuationReportPage() {
 
       {noSites ? (
         <p className="text-sm text-muted-foreground">{t("reportEvac.noSites")}</p>
+      ) : siteUnresolved ? (
+        <p className="flex items-center gap-2 text-sm text-destructive">
+          <AlertTriangle className="h-4 w-4" />
+          {t("reportEvac.failed", { error: (sitesQuery.error as Error).message })}
+        </p>
       ) : listQuery.isError ? (
         <p className="flex items-center gap-2 text-sm text-destructive">
           <AlertTriangle className="h-4 w-4" />
@@ -594,10 +599,7 @@ function EvacuationReportPage() {
 
           <Card>
             <CardContent className="pt-6">
-              <PresenceGateScene
-                people={inside.length}
-                siteName={siteSel !== ALL ? siteSel : null}
-              />
+              <PresenceGateScene people={inside.length} siteName={siteName} />
             </CardContent>
           </Card>
 

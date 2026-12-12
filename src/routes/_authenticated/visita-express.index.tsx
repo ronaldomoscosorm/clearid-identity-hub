@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Pencil, RefreshCw } from "lucide-react";
-import { argusApi, type ArgusApiError } from "@/lib/argus-client";
+import { argusApi, useActiveProfile, type ArgusApiError } from "@/lib/argus-client";
 import { VisitForm } from "@/components/VisitForm";
 import { dateLocale, useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,7 @@ const PAGE_SIZE = 5;
 const MAX_VISITS = 200;
 
 function VisitaExpressPage() {
-  return <VisitForm express afterHeader={<ScheduledVisits />} />;
+  return <VisitForm express afterHeader={(siteId) => <ScheduledVisits siteId={siteId} />} />;
 }
 
 function formatDate(iso?: string | null) {
@@ -40,17 +40,23 @@ function formatDate(iso?: string | null) {
     : d.toLocaleString(dateLocale(), { dateStyle: "short", timeStyle: "short" });
 }
 
-/** Visitas ainda não encerradas do site, para alterar sem sair da Visita Express. */
-function ScheduledVisits() {
+/** Visitas ainda não encerradas do site do formulário, para alterar sem sair da Visita Express. */
+function ScheduledVisits({ siteId }: { siteId: string }) {
   const { t } = useT();
+  const activeProfile = useActiveProfile();
   const [page, setPage] = useState(1);
+  // Cliente e site fazem parte da consulta: trocar qualquer um deles relê a lista.
   const query = useQuery({
-    queryKey: ["visits", "express-scheduled"],
-    queryFn: () => argusApi.listVisits({ futureOnly: true, take: MAX_VISITS }),
+    queryKey: ["visits", "express-scheduled", activeProfile, siteId],
+    queryFn: () =>
+      argusApi.listVisits({ futureOnly: true, take: MAX_VISITS, siteId: siteId || undefined }),
     retry: false,
     // Sempre relê ao entrar na tela, mesmo com lista em cache.
     refetchOnMount: "always",
   });
+  useEffect(() => {
+    setPage(1);
+  }, [activeProfile, siteId]);
   const visits = (query.data ?? [])
     .slice()
     .sort((a, b) => (a.startDateTimeUtc ?? "").localeCompare(b.startDateTimeUtc ?? ""));

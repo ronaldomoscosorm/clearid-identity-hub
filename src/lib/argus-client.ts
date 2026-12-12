@@ -2201,6 +2201,8 @@ export const argusApi = {
     identityId?: string;
     futureOnly?: boolean;
     take?: number;
+    /** Site das visitas; vazio = site em efeito (topbar). */
+    siteId?: string | null;
   }): Promise<VisitEvent[]> => {
     const q = new URLSearchParams();
     q.set("take", String(params?.take ?? 50));
@@ -2210,7 +2212,7 @@ export const argusApi = {
     if (params?.futureOnly) q.set("futureOnly", "true");
     const data = await unwrap<
       { visitEvents?: VisitEvent[]; results?: VisitEvent[] } | VisitEvent[]
-    >(argusFetch(`/api/visits?${q.toString()}`));
+    >(argusFetch(`/api/visits?${q.toString()}`, undefined, { siteId: params?.siteId }));
     if (Array.isArray(data)) return data;
     return data?.visitEvents ?? data?.results ?? [];
   },
