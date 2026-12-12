@@ -1,25 +1,34 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Pencil, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pencil, RefreshCw } from "lucide-react";
 import { argusApi, type ArgusApiError } from "@/lib/argus-client";
 import { VisitForm } from "@/components/VisitForm";
 import { dateLocale, useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 export const Route = createFileRoute("/_authenticated/visita-express/")({
   head: () => ({ meta: [{ title: "Visita Express — Argus ClearID" }] }),
   component: VisitaExpressPage,
 });
 
+/** Visitas agendadas por página. */
+const PAGE_SIZE = 5;
+/** Máximo de visitas agendadas trazidas do ClearID. */
+const MAX_VISITS = 200;
+
 function VisitaExpressPage() {
-  return (
-    <div className="space-y-6">
-      <VisitForm express />
-      <ScheduledVisits />
-    </div>
-  );
+  return <VisitForm express afterHeader={<ScheduledVisits />} />;
 }
 
 function formatDate(iso?: string | null) {
@@ -34,19 +43,30 @@ function formatDate(iso?: string | null) {
 /** Visitas ainda não encerradas do site, para alterar sem sair da Visita Express. */
 function ScheduledVisits() {
   const { t } = useT();
+  const [page, setPage] = useState(1);
   const query = useQuery({
     queryKey: ["visits", "express-scheduled"],
-    queryFn: () => argusApi.listVisits({ futureOnly: true, take: 50 }),
+    queryFn: () => argusApi.listVisits({ futureOnly: true, take: MAX_VISITS }),
     retry: false,
+    // Sempre relê ao entrar na tela, mesmo com lista em cache.
+    refetchOnMount: "always",
   });
   const visits = (query.data ?? [])
     .slice()
     .sort((a, b) => (a.startDateTimeUtc ?? "").localeCompare(b.startDateTimeUtc ?? ""));
+  const totalPages = Math.max(1, Math.ceil(visits.length / PAGE_SIZE));
+  const current = Math.min(page, totalPages);
+  const pageVisits = visits.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE);
 
   return (
     <Card>
       <CardHeader className="flex-row items-center justify-between space-y-0">
-        <CardTitle className="text-base">{t("visits.express.scheduled")}</CardTitle>
+        <CardTitle className="text-base">
+          {t("visits.express.scheduled")}
+          {visits.length > 0 && (
+            <span className="ml-2 font-normal text-muted-foreground">({visits.length})</span>
+          )}
+        </CardTitle>
         <Button
           variant="outline"
           size="sm"
@@ -57,7 +77,7 @@ function ScheduledVisits() {
           {t("visits.refresh")}
         </Button>
       </CardHeader>
-      <CardContent>
+      <CardContent className="space-y-3">
         {query.isLoading ? (
           <Skeleton className="h-16 w-full" />
         ) : query.isError ? (
@@ -65,25 +85,73 @@ function ScheduledVisits() {
         ) : visits.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("visits.express.scheduledEmpty")}</p>
         ) : (
-          <div className="divide-y rounded-md border">
-            {visits.map((v) => (
-              <div key={v.visitEventId} className="flex items-center gap-3 px-3 py-2 text-sm">
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium text-foreground">
-                    {v.visitEventName || v.visitEventId}
-                  </p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {formatDate(v.startDateTimeUtc)} – {formatDate(v.endDateTimeUtc)}
-                  </p>
+          <>
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("visits.express.col.visit")}</TableHead>
+                    <TableHead className="whitespace-nowrap">
+                      {t("visits.express.col.start")}
+                    </TableHead>
+                    <TableHead className="whitespace-nowrap">
+                      {t("visits.express.col.end")}
+                    </TableHead>
+                    <TableHead className="w-10" />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {pageVisits.map((v) => (
+                    <TableRow key={v.visitEventId}>
+                      <TableCell className="font-medium text-foreground">
+                        {v.visitEventName || v.visitEventId}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {formatDate(v.startDateTimeUtc)}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">
+                        {formatDate(v.endDateTimeUtc)}
+                      </TableCell>
+                      <TableCell className="py-1 text-right">
+                        <Button variant="ghost" size="icon" title={t("visits.editVisit")} asChild>
+                          <Link to="/visita-express/$id" params={{ id: v.visitEventId }}>
+                            <Pencil className="h-4 w-4" />
+                          </Link>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+            {totalPages > 1 && (
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-muted-foreground">
+                  {t("reportEvents.page", { page: current, total: totalPages })}
+                </span>
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage(current - 1)}
+                    disabled={current <= 1}
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    {t("reportEvents.prev")}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setPage(current + 1)}
+                    disabled={current >= totalPages}
+                  >
+                    {t("reportEvents.next")}
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
                 </div>
-                <Button variant="ghost" size="icon" title={t("visits.editVisit")} asChild>
-                  <Link to="/visita-express/$id" params={{ id: v.visitEventId }}>
-                    <Pencil className="h-4 w-4" />
-                  </Link>
-                </Button>
               </div>
-            ))}
-          </div>
+            )}
+          </>
         )}
       </CardContent>
     </Card>

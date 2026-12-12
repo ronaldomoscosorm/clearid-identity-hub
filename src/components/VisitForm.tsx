@@ -1,5 +1,5 @@
 import { useNavigate, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Plus, Search, Trash2, X, Loader2, UserCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -257,9 +257,12 @@ export function VisitEditForm({
 export function VisitForm({
   express = false,
   initial,
+  afterHeader,
 }: {
   express?: boolean;
   initial?: VisitInitial;
+  /** Conteúdo exibido logo abaixo do título, antes do formulário. */
+  afterHeader?: ReactNode;
 }) {
   const { t } = useT();
   const qc = useQueryClient();
@@ -690,6 +693,8 @@ export function VisitForm({
           {editing && <p className="mt-1 text-sm text-muted-foreground">{t("visits.editHint")}</p>}
         </div>
       )}
+
+      {afterHeader}
 
       {/* Seletor de modo (Fluxo A x Fluxo B) — Visita Express e edição não têm check-in. */}
       {!express && !editing && (

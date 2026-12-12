@@ -871,6 +871,27 @@ export type Database = {
         }
         Relationships: []
       }
+      access_area_sites: {
+        Row: {
+          area_name: string
+          profile: string
+          site_name: string
+          updated_at: string
+        }
+        Insert: {
+          area_name: string
+          profile: string
+          site_name: string
+          updated_at?: string
+        }
+        Update: {
+          area_name?: string
+          profile?: string
+          site_name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       access_readers: {
         Row: {
           created_at: string
@@ -1213,6 +1234,7 @@ export type Database = {
           last_name: string | null
           profile: string | null
           side: string | null
+          site_name: string | null
           source: string | null
           source_file: string | null
           time_zone: string | null
@@ -1244,6 +1266,10 @@ export type Database = {
         Returns: {
           name: string
         }[]
+      }
+      access_area_sites_sync: {
+        Args: { p_profile: string; p_areas: Json }
+        Returns: number
       }
       access_events_catalog: {
         Args: { p_profile: string }

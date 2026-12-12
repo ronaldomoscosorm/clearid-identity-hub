@@ -21,6 +21,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { dateLocale, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useUserScope } from "@/lib/user-scope";
+import { useAreaSitesSync } from "@/lib/access-area-sites";
 import { CheckList } from "@/components/CheckList";
 import { DateTimeField } from "@/components/DateTimeField";
 import { normalizeForSearch } from "@/lib/text-search";
@@ -64,7 +65,7 @@ type ExportEventRow = Pick<
   | "worker_type"
   | "identity_id"
   | "credential"
-  | "home_site_name"
+  | "site_name"
   | "area_name"
 > & { id: number; event_timestamp: string };
 
@@ -78,7 +79,7 @@ type SortKey =
   | "external_id"
   | "company_name"
   | "worker_type"
-  | "home_site_name"
+  | "site_name"
   | "area_name";
 
 interface EventSort {
@@ -97,7 +98,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "external_id", label: "reportEvents.col.externalId" },
   { key: "company_name", label: "reportEvents.col.company" },
   { key: "worker_type", label: "reportEvents.col.workerType" },
-  { key: "home_site_name", label: "reportEvents.col.site" },
+  { key: "site_name", label: "reportEvents.col.site" },
   { key: "area_name", label: "reportEvents.col.area" },
 ];
 
@@ -142,7 +143,7 @@ const EXPORT_BATCH = 5_000;
 /** Máximo de linhas de dados em uma planilha do Excel (1.048.576 menos o cabeçalho). */
 const XLSX_MAX_ROWS = 1_048_575;
 const EXPORT_COLUMNS =
-  "id,event_timestamp,event_name,door,side,full_name,external_id,company_name,worker_type,identity_id,credential,home_site_name,area_name";
+  "id,event_timestamp,event_name,door,side,full_name,external_id,company_name,worker_type,identity_id,credential,site_name,area_name";
 const GUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** Data local no formato aceito por <input type="datetime-local"> (sem segundos). */
@@ -170,7 +171,7 @@ function filteredQuery(profile: string, f: EventFilters, columns: string, withCo
     .gte("event_timestamp", f.from)
     .lte("event_timestamp", f.to);
   if (f.areas.length) q = q.in("area_name", f.areas);
-  if (f.sites.length) q = q.in("home_site_name", f.sites);
+  if (f.sites.length) q = q.in("site_name", f.sites);
   if (f.events.length) q = q.in("event_name", f.events);
   if (f.name) q = q.ilike("full_name_search", likeTerm(normalizeForSearch(f.name)));
   if (f.identityId) q = q.eq("identity_id", f.identityId);
@@ -265,6 +266,8 @@ function AccessEventsReportPage() {
 
   // ----- execução -----
   const [running, setRunning] = useState(false);
+  // O site de cada evento é o da área do acesso (regra do banco, relação vinda do ClearID).
+  const areaSync = useAreaSitesSync(activeProfile);
   const [filters, setFilters] = useState<EventFilters | null>(null);
   const [result, setResult] = useState<EventSearchResult | null>(null);
   const [showJson, setShowJson] = useState(false);
@@ -471,7 +474,7 @@ function AccessEventsReportPage() {
       [t("reportEvents.col.workerType")]: e.worker_type ?? "",
       [t("reportEvents.col.identityId")]: e.identity_id ?? "",
       [t("reportEvents.col.credential")]: e.credential ?? "",
-      [t("reportEvents.col.site")]: e.home_site_name ?? "",
+      [t("reportEvents.col.site")]: e.site_name ?? "",
       [t("reportEvents.col.area")]: e.area_name ?? "",
     }));
     const ws = XLSX.utils.json_to_sheet(sheetRows);
@@ -643,6 +646,12 @@ function AccessEventsReportPage() {
               {t("reportEvents.catalogFallback", { source: "ClearID" })}
             </p>
           )}
+          {areaSync.failed && (
+            <p className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              {t("reports.areaSitesFailed")}
+            </p>
+          )}
           {(catalogQuery.isError || eventTypesQuery.isError) && (
             <p className="flex items-center gap-2 text-sm text-destructive">
               <AlertTriangle className="h-4 w-4" />
@@ -714,7 +723,7 @@ function AccessEventsReportPage() {
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={search} disabled={running}>
+            <Button onClick={search} disabled={running || !areaSync.settled}>
               {running ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
@@ -828,7 +837,7 @@ function AccessEventsReportPage() {
                           </TableCell>
                           <TableCell>{e.company_name ?? "—"}</TableCell>
                           <TableCell>{e.worker_type ?? "—"}</TableCell>
-                          <TableCell>{e.home_site_name ?? "—"}</TableCell>
+                          <TableCell>{e.site_name ?? "—"}</TableCell>
                           <TableCell>{e.area_name ?? "—"}</TableCell>
                         </TableRow>
                       ))}

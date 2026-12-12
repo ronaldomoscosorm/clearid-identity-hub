@@ -10,6 +10,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { dateLocale, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useUserScope } from "@/lib/user-scope";
+import { useAreaSitesSync } from "@/lib/access-area-sites";
 import { PresenceGateScene } from "@/components/PresenceGateScene";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -45,7 +46,6 @@ type GroupBy = "company" | "door";
 const ALL = "__all__";
 
 const BATCH = 1000;
-const AREAS_PAGE = 200;
 /** Acessos considerados: últimas N horas. */
 const WINDOW_HOURS = 24;
 /** Sem leitura há mais de N horas, a pessoa passa para "a confirmar". */
@@ -62,18 +62,17 @@ const escapeHtml = (s: string) =>
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c] ?? c,
   );
 
-const areaKey = (s: string) => s.trim().toLowerCase();
-
-/** Pessoas dentro e a confirmar de todo o cliente; o site é resolvido pela área do acesso. */
-async function fetchPresent(profile: string): Promise<PresentRow[]> {
+/** Pessoas dentro e a confirmar, já restritas aos sites pedidos (vazio = todos). */
+async function fetchPresent(profile: string, sites: string[]): Promise<PresentRow[]> {
   const all: PresentRow[] = [];
   for (;;) {
-    const { data, error, count } = await supabase
-      .rpc(
-        "access_presence_now",
-        { p_profile: profile, p_window_hours: WINDOW_HOURS, p_confirm_hours: CONFIRM_HOURS },
-        { count: "exact" },
-      )
+    let q = supabase.rpc(
+      "access_presence_now",
+      { p_profile: profile, p_window_hours: WINDOW_HOURS, p_confirm_hours: CONFIRM_HOURS },
+      { count: "exact" },
+    );
+    if (sites.length) q = q.in("site_name", sites);
+    const { data, error, count } = await q
       .order("site_name")
       .order("full_name")
       .order("person_key")
@@ -82,17 +81,6 @@ async function fetchPresent(profile: string): Promise<PresentRow[]> {
     if (!data?.length) break;
     all.push(...data);
     if (all.length >= (count ?? 0)) break;
-  }
-  return all;
-}
-
-/** Todas as áreas do cliente no ClearID, cada uma com o site a que pertence. */
-async function fetchAllAreas() {
-  const all: Awaited<ReturnType<typeof argusApi.listLocations>> = [];
-  for (let skip = 0; skip < 10_000; skip += AREAS_PAGE) {
-    const page = await argusApi.listLocations({ allSites: true, skip, take: AREAS_PAGE });
-    all.push(...page);
-    if (page.length < AREAS_PAGE) break;
   }
   return all;
 }
@@ -190,34 +178,16 @@ function EvacuationReportPage() {
     [siteSel, restrictByUser, siteOptions],
   );
   const noSites = restrictByUser && !sitesLoading && siteOptions.length === 0;
-  const ready = Boolean(activeProfile) && !noSites && (!restrictByUser || !sitesLoading);
-
-  // Site de cada área de acesso (ClearID). A pessoa conta no site da área da sua última
-  // leitura, não no site do cadastro: quem é de um site e entrou em outro aparece neste.
-  const areasQuery = useQuery({
-    queryKey: ["clearid-locations-all", activeProfile],
-    queryFn: fetchAllAreas,
-    enabled: Boolean(activeProfile),
-    staleTime: 5 * 60 * 1000,
-  });
-  const areasLoading = sitesQuery.isLoading || areasQuery.isLoading;
-  const areasFailed = sitesQuery.isError || areasQuery.isError;
-  const siteOfArea = useMemo(() => {
-    const siteName = new Map(
-      (sitesQuery.data ?? []).map((st) => [st.siteId.toLowerCase(), st.name]),
-    );
-    const m = new Map<string, string>();
-    for (const l of areasQuery.data ?? []) {
-      const site = siteName.get((l.siteId ?? "").toLowerCase());
-      if (site && l.name) m.set(areaKey(l.name), site);
-    }
-    return m;
-  }, [sitesQuery.data, areasQuery.data]);
+  // O site de cada pessoa é o da área do acesso (regra do banco); a relação área → site
+  // é atualizada a partir do ClearID antes de listar.
+  const areaSync = useAreaSitesSync(activeProfile);
+  const ready =
+    Boolean(activeProfile) && !noSites && (!restrictByUser || !sitesLoading) && areaSync.settled;
 
   const listQuery = useQuery({
-    queryKey: ["access-presence-now", activeProfile],
+    queryKey: ["access-presence-now", activeProfile, sites],
     queryFn: async () => ({
-      rows: await fetchPresent(activeProfile),
+      rows: await fetchPresent(activeProfile, sites),
       generatedAt: Date.now(),
     }),
     enabled: ready,
@@ -237,22 +207,7 @@ function EvacuationReportPage() {
     retry: false,
   });
 
-  const rows = useMemo(() => {
-    // O evento pode trazer mais de uma área ("A, B"). Área que o ClearID não conhece
-    // mantém o site que veio da consulta (o da leitora ou, na falta, o do cadastro).
-    const siteOf = (r: PresentRow) => {
-      const area = r.last_area ?? "";
-      for (const a of [area, ...area.split(",")]) {
-        const site = siteOfArea.get(areaKey(a));
-        if (site) return site;
-      }
-      return r.site_name;
-    };
-    const wanted = new Set(sites);
-    return (listQuery.data?.rows ?? [])
-      .map((r) => ({ ...r, site_name: siteOf(r) }))
-      .filter((r) => wanted.size === 0 || wanted.has(r.site_name ?? ""));
-  }, [listQuery.data, siteOfArea, sites]);
+  const rows = useMemo(() => listQuery.data?.rows ?? [], [listQuery.data]);
   const inside = useMemo(() => rows.filter((r) => r.status === "inside"), [rows]);
   const unconfirmed = useMemo(() => rows.filter((r) => r.status !== "inside"), [rows]);
   const bySite = useMemo(() => {
@@ -479,7 +434,7 @@ function EvacuationReportPage() {
     </div>
   );
 
-  const loading = listQuery.isLoading || areasLoading || (restrictByUser && sitesLoading);
+  const loading = listQuery.isLoading || !areaSync.settled || (restrictByUser && sitesLoading);
   const hasData = listQuery.isSuccess;
 
   return (
@@ -506,10 +461,10 @@ function EvacuationReportPage() {
           <AlertDescription>{t("reportEvac.noEvents")}</AlertDescription>
         </Alert>
       )}
-      {areasFailed && (
+      {areaSync.failed && (
         <Alert variant="destructive">
           <AlertTriangle className="h-4 w-4" />
-          <AlertDescription>{t("reportEvac.areasUnavailable")}</AlertDescription>
+          <AlertDescription>{t("reports.areaSitesFailed")}</AlertDescription>
         </Alert>
       )}
       {(readersQuery.data ?? 0) > 0 && (

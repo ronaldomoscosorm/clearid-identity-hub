@@ -19,6 +19,7 @@ import { dateLocale, useT } from "@/lib/i18n";
 import { normalizeForSearch } from "@/lib/text-search";
 import { cn } from "@/lib/utils";
 import { useUserScope } from "@/lib/user-scope";
+import { useAreaSitesSync } from "@/lib/access-area-sites";
 import { CheckList } from "@/components/CheckList";
 import { DatePickerField } from "@/components/DatePickerField";
 import { TimeField } from "@/components/TimeField";
@@ -214,6 +215,8 @@ function PresenceReportPage() {
 
   // ----- execução -----
   const [running, setRunning] = useState(false);
+  // O site de cada acesso é o da área (regra do banco, relação vinda do ClearID).
+  const areaSync = useAreaSitesSync(activeProfile);
   const [filters, setFilters] = useState<PresenceFilters | null>(null);
   const [result, setResult] = useState<PresenceResult | null>(null);
   const [summary, setSummary] = useState<SummaryResult | null>(null);
@@ -612,9 +615,15 @@ function PresenceReportPage() {
               {t("reportPresence.sitesFallback")}
             </p>
           )}
+          {areaSync.failed && (
+            <p className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              {t("reports.areaSitesFailed")}
+            </p>
+          )}
 
           <div className="flex flex-wrap items-center gap-3">
-            <Button onClick={search} disabled={running}>
+            <Button onClick={search} disabled={running || !areaSync.settled}>
               {running ? (
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : (
@@ -622,7 +631,7 @@ function PresenceReportPage() {
               )}
               {running ? t("reportPresence.searching") : t("reportPresence.search")}
             </Button>
-            <Button variant="outline" onClick={summarize} disabled={running}>
+            <Button variant="outline" onClick={summarize} disabled={running || !areaSync.settled}>
               <Building2 className="mr-2 h-4 w-4" />
               {t("reportPresence.summary")}
             </Button>
