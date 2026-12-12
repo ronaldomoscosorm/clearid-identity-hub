@@ -34,6 +34,7 @@ import { Route as AuthenticatedRelatoriosPessoasRouteImport } from './routes/_au
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedSitesEmployerRouteImport } from './routes/_authenticated/sites-employer'
 import { Route as AuthenticatedTiposTrabalhadorRouteImport } from './routes/_authenticated/tipos-trabalhador'
+import { Route as AuthenticatedVisitaExpressRouteImport } from './routes/_authenticated/visita-express'
 import { Route as FotoTokenRouteImport } from './routes/foto.$token'
 import { Route as AuthenticatedEmpresasIndexRouteImport } from './routes/_authenticated/empresas.index'
 import { Route as AuthenticatedEmpresasIdRouteImport } from './routes/_authenticated/empresas.$id'
@@ -184,6 +185,12 @@ const AuthenticatedTiposTrabalhadorRoute =
     path: '/tipos-trabalhador',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedVisitaExpressRoute =
+  AuthenticatedVisitaExpressRouteImport.update({
+    id: '/visita-express',
+    path: '/visita-express',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const FotoTokenRoute = FotoTokenRouteImport.update({
   id: '/foto/$token',
   path: '/foto/$token',
@@ -274,6 +281,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/sites-employer': typeof AuthenticatedSitesEmployerRoute
   '/tipos-trabalhador': typeof AuthenticatedTiposTrabalhadorRoute
+  '/visita-express': typeof AuthenticatedVisitaExpressRoute
   '/foto/$token': typeof FotoTokenRoute
   '/empresas/$id': typeof AuthenticatedEmpresasIdRoute
   '/empresas/nova': typeof AuthenticatedEmpresasNovaRoute
@@ -309,6 +317,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/sites-employer': typeof AuthenticatedSitesEmployerRoute
   '/tipos-trabalhador': typeof AuthenticatedTiposTrabalhadorRoute
+  '/visita-express': typeof AuthenticatedVisitaExpressRoute
   '/foto/$token': typeof FotoTokenRoute
   '/empresas/$id': typeof AuthenticatedEmpresasIdRoute
   '/empresas/nova': typeof AuthenticatedEmpresasNovaRoute
@@ -348,6 +357,7 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/sites-employer': typeof AuthenticatedSitesEmployerRoute
   '/_authenticated/tipos-trabalhador': typeof AuthenticatedTiposTrabalhadorRoute
+  '/_authenticated/visita-express': typeof AuthenticatedVisitaExpressRoute
   '/foto/$token': typeof FotoTokenRoute
   '/_authenticated/empresas/$id': typeof AuthenticatedEmpresasIdRoute
   '/_authenticated/empresas/nova': typeof AuthenticatedEmpresasNovaRoute
@@ -387,6 +397,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sites-employer'
     | '/tipos-trabalhador'
+    | '/visita-express'
     | '/foto/$token'
     | '/empresas/$id'
     | '/empresas/nova'
@@ -422,6 +433,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sites-employer'
     | '/tipos-trabalhador'
+    | '/visita-express'
     | '/foto/$token'
     | '/empresas/$id'
     | '/empresas/nova'
@@ -460,6 +472,7 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/sites-employer'
     | '/_authenticated/tipos-trabalhador'
+    | '/_authenticated/visita-express'
     | '/foto/$token'
     | '/_authenticated/empresas/$id'
     | '/_authenticated/empresas/nova'
@@ -656,6 +669,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTiposTrabalhadorRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/visita-express': {
+      id: '/_authenticated/visita-express'
+      path: '/visita-express'
+      fullPath: '/visita-express'
+      preLoaderRoute: typeof AuthenticatedVisitaExpressRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/foto/$token': {
       id: '/foto/$token'
       path: '/foto/$token'
@@ -795,6 +815,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSitesEmployerRoute: typeof AuthenticatedSitesEmployerRoute
   AuthenticatedTiposTrabalhadorRoute: typeof AuthenticatedTiposTrabalhadorRoute
+  AuthenticatedVisitaExpressRoute: typeof AuthenticatedVisitaExpressRoute
   AuthenticatedTerceirizadosIdRoute: typeof AuthenticatedTerceirizadosIdRoute
   AuthenticatedVisitasNovaRoute: typeof AuthenticatedVisitasNovaRoute
   AuthenticatedTerceirizadosIndexRoute: typeof AuthenticatedTerceirizadosIndexRoute
@@ -829,6 +850,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSitesEmployerRoute: AuthenticatedSitesEmployerRoute,
   AuthenticatedTiposTrabalhadorRoute: AuthenticatedTiposTrabalhadorRoute,
+  AuthenticatedVisitaExpressRoute: AuthenticatedVisitaExpressRoute,
   AuthenticatedTerceirizadosIdRoute: AuthenticatedTerceirizadosIdRoute,
   AuthenticatedVisitasNovaRoute: AuthenticatedVisitasNovaRoute,
   AuthenticatedTerceirizadosIndexRoute: AuthenticatedTerceirizadosIndexRoute,

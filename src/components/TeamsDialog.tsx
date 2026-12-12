@@ -19,6 +19,13 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { DateTimeField } from "@/components/DateTimeField";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -43,6 +50,7 @@ type SiteRef = { siteId: string; name: string };
 /** Inclusão/remoção já aceita pela API e ainda não refletida na consulta do ClearID. */
 type Pending = { op: "add" | "remove"; at: number };
 const PENDING_TTL_MS = 2 * 60 * 1000;
+const ALL_SITES = "__all__";
 
 function toUtcIso(local: string): string | null {
   if (!local) return null;
@@ -90,6 +98,12 @@ export function TeamsDialog({
     return list;
   }, [sites, siteId]);
   const sitesKey = querySites.map((x) => x.siteId).join(",");
+  // Filtro por site das regras disponíveis: abre no site da pessoa.
+  const [siteFilter, setSiteFilter] = useState(ALL_SITES);
+  const multiSite = querySites.length > 1;
+  useEffect(() => {
+    setSiteFilter(multiSite && siteId ? siteId : ALL_SITES);
+  }, [multiSite, siteId]);
 
   // Catálogo = união das regras de cada site (uma chamada por site), com o(s)
   // site(s) de cada regra para exibição e para escopar incluir/remover.
@@ -209,8 +223,10 @@ export function TeamsDialog({
 
   const byName = (a: Row, b: Row) =>
     a.name.localeCompare(b.name, undefined, { sensitivity: "base" });
+  const inSiteFilter = (teamId: string) =>
+    siteFilter === ALL_SITES || (teamSites?.get(teamId) ?? []).some((x) => x.siteId === siteFilter);
   const available: Row[] = catalogIds
-    .filter((id) => !assignedIds.has(id))
+    .filter((id) => !assignedIds.has(id) && inSiteFilter(id))
     .map((id) => ({ teamId: id, name: nameById.get(id) ?? id, hint: hintForTeam(id) }))
     .sort(byName);
   const assigned: Row[] = [...assignedIds]
@@ -361,6 +377,30 @@ export function TeamsDialog({
               searchPlaceholder={t("teams.search")}
               emptyLabel={t("teams.empty")}
               disabled={busy}
+              filter={
+                multiSite && (
+                  <Select
+                    value={siteFilter}
+                    onValueChange={(v) => {
+                      setSiteFilter(v);
+                      // Seleção de regras que saem da lista não pode ser incluída às cegas.
+                      setLeftSel(new Set());
+                    }}
+                  >
+                    <SelectTrigger className="h-8" aria-label={t("visits.site")}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={ALL_SITES}>{t("identities.filter.allSites")}</SelectItem>
+                      {querySites.map((st) => (
+                        <SelectItem key={st.siteId} value={st.siteId}>
+                          {st.name || st.siteId}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )
+              }
             />
 
             <div className="flex justify-center gap-2 sm:flex-col sm:justify-center">
@@ -538,6 +578,7 @@ function ListColumn({
   emptyLabel,
   disabled,
   lockedTitle,
+  filter,
 }: {
   title: string;
   rows: Row[];
@@ -548,6 +589,8 @@ function ListColumn({
   disabled: boolean;
   /** Explicação exibida nas linhas travadas (não selecionáveis). */
   lockedTitle?: string;
+  /** Filtro extra exibido acima da busca (ex.: site). */
+  filter?: React.ReactNode;
 }) {
   const [q, setQ] = useState("");
   const filtered = q.trim()
@@ -560,7 +603,8 @@ function ListColumn({
         <span className="text-sm font-medium">{title}</span>
         <Badge variant="secondary">{rows.length}</Badge>
       </div>
-      <div className="border-b p-2">
+      <div className="space-y-2 border-b p-2">
+        {filter}
         <Input
           value={q}
           onChange={(e) => setQ(e.target.value)}

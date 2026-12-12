@@ -27,6 +27,7 @@ import {
   ClipboardList,
   Clock,
   DoorOpen,
+  Zap,
   LayoutGrid,
   BriefcaseBusiness,
   Upload,
@@ -121,6 +122,7 @@ const NAV: NavEntry[] = [
     items: [
       { to: "/identities", icon: Users, key: "nav.identities", dynamic: "workerTypes" },
       { to: "/visitas", icon: DoorOpen, key: "nav.visitas" },
+      { to: "/visita-express", icon: Zap, key: "nav.visita-express" },
       { to: "/regras", icon: ShieldCheck, key: "nav.regras" },
     ],
   },
