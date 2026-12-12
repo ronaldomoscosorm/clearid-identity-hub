@@ -1,6 +1,6 @@
 import { useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Plus, Search, Trash2, X, Loader2, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -13,6 +13,7 @@ import {
 } from "@/lib/argus-client";
 import { supabase } from "@/integrations/supabase/client";
 import { useArgusConfig } from "@/lib/argus-env";
+import { useClientSettings } from "@/lib/client-settings";
 import { useUserScope } from "@/lib/user-scope";
 import { CredentialsDialog } from "@/components/CredentialsDialog";
 import { PhotoCapture } from "@/components/PhotoCapture";
@@ -22,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -40,6 +42,10 @@ type Picked = { identityId: string; label: string };
  * cadastro do sistema de onde o visitante veio (pesquisa).
  */
 type VisitorRow = {
+  /** Visitante já existente na visita em edição (id no ClearID). */
+  visitorId?: string;
+  identityId?: string | null;
+  registrationCode?: string | null;
   recordId?: string;
   fullName: string;
   email: string;
@@ -88,38 +94,214 @@ function expressVisitName(v: VisitorRow): string {
   return ["Visita", v.document.trim(), v.fullName.trim()].filter(Boolean).join(" ");
 }
 
+const sameId = (a?: string | null, b?: string | null) =>
+  !!a && !!b && a.toLowerCase() === b.toLowerCase();
+
+/** Datas do ClearID são UTC e podem vir sem o sufixo de fuso. */
+function parseUtc(value?: string | null): Date | null {
+  if (!value) return null;
+  const d = new Date(/(Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : `${value}Z`);
+  return isNaN(d.getTime()) ? null : d;
+}
+
+/** Visita existente carregada para edição. */
+type VisitInitial = {
+  visitEventId: string;
+  eTag: string | null;
+  name: string;
+  reason: string;
+  siteId: string;
+  /** Áreas da visita (o ClearID não permite trocá-las depois de criada). */
+  locationIds: string[];
+  start: string;
+  end: string;
+  requester: Picked | null;
+  hosts: Picked[];
+  visitors: VisitorRow[];
+};
+
 /**
- * Formulário de nova visita. `express` = Visita Express: só agenda, o nome da
- * visita é gerado a partir do primeiro visitante e o solicitante é o anfitrião.
+ * Carrega a visita para edição. O ClearID guarda só nome/e-mail do visitante e
+ * o id dos anfitriões: os nomes vêm das identidades e o documento/empresa, do
+ * cadastro de visitantes do sistema (quando localizado por e-mail ou nome).
  */
-export function VisitForm({ express = false }: { express?: boolean }) {
+async function loadVisitInitial(visitEventId: string): Promise<VisitInitial> {
+  const [visit, visitVisitors] = await Promise.all([
+    argusApi.getVisit(visitEventId),
+    argusApi.listVisitVisitors(visitEventId),
+  ]);
+
+  const hostIds = (visit.hosts ?? []).map((h) => h.identityId).filter(Boolean);
+  const identityIds = [...new Set([visit.requesterId, ...hostIds].filter(Boolean) as string[])];
+  const labels = new Map<string, string>();
+  await Promise.all(
+    identityIds.map(async (id) => {
+      try {
+        const i = await argusApi.getIdentity(id);
+        const label = `${i.firstName ?? ""} ${i.lastName ?? ""}`.trim();
+        if (label) labels.set(id, label);
+      } catch {
+        /* sem acesso à identidade: exibe o id */
+      }
+    }),
+  );
+  const picked = (id: string, fallback?: string | null): Picked => ({
+    identityId: id,
+    label: labels.get(id) ?? fallback ?? id,
+  });
+
+  const visitors = await Promise.all(
+    visitVisitors.map(async (v): Promise<VisitorRow> => {
+      const fullName = [v.firstName, v.lastName].filter(Boolean).join(" ").trim();
+      const email = (v.email ?? "").trim();
+      const row: VisitorRow = {
+        ...EMPTY_VISITOR,
+        visitorId: v.visitorId,
+        identityId: v.identityId ?? null,
+        registrationCode: v.registrationCode ?? null,
+        fullName,
+        email,
+      };
+      try {
+        const found = await argusApi.searchVisitors(email || fullName, 5);
+        const same = (a?: string | null, b?: string) =>
+          (a ?? "").trim().toLowerCase() === (b ?? "").trim().toLowerCase();
+        const matches = email
+          ? found.filter((r) => same(r.email, email))
+          : found.filter((r) => same(r.fullName, fullName));
+        // Só usa o cadastro quando a correspondência é única (evita homônimos).
+        if (matches.length === 1) {
+          row.recordId = matches[0].id;
+          row.document = matches[0].documentNumber ?? "";
+          row.companyId = matches[0].companyId ?? undefined;
+          row.companyName = matches[0].companyName ?? "";
+        }
+      } catch {
+        /* cadastro indisponível: segue só com os dados do ClearID */
+      }
+      return row;
+    }),
+  );
+
+  const start = parseUtc(visit.startDateTimeUtc) ?? new Date();
+  const end = parseUtc(visit.endDateTimeUtc);
+  return {
+    visitEventId,
+    eTag: visit.eTag ?? null,
+    name: visit.visitEventName ?? "",
+    reason: visit.reason ?? "",
+    siteId: visit.siteId ?? "",
+    locationIds: (visit.visitEventLocations ?? []).map((l) => l.locationId).filter(Boolean),
+    start: toLocalInput(start),
+    end: end ? toLocalInput(end) : defaultEnd(start),
+    requester: visit.requesterId ? picked(visit.requesterId) : null,
+    hosts: (visit.hosts ?? [])
+      .filter((h) => h.identityId)
+      .map((h) => picked(h.identityId, h.displayName)),
+    visitors: visitors.length ? visitors : [{ ...EMPTY_VISITOR }],
+  };
+}
+
+/**
+ * Edição de uma visita existente: carrega o estado atual do ClearID e abre o
+ * formulário. `express` = edição pela Visita Express (mesmo layout simplificado).
+ */
+export function VisitEditForm({
+  visitEventId,
+  express = false,
+}: {
+  visitEventId: string;
+  express?: boolean;
+}) {
   const { t } = useT();
+  // Sempre relê a visita ao abrir: a edição parte do estado atual do ClearID.
+  const query = useQuery({
+    queryKey: ["visit-edit", visitEventId],
+    queryFn: () => loadVisitInitial(visitEventId),
+    retry: false,
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+  });
+
+  if (query.isLoading) {
+    return (
+      <div className="space-y-4">
+        <Skeleton className="h-10 w-64" />
+        <Skeleton className="h-48 w-full" />
+        <Skeleton className="h-32 w-full" />
+      </div>
+    );
+  }
+  if (query.isError || !query.data) {
+    return (
+      <div className="space-y-4">
+        <Button asChild variant="ghost" size="sm" className="-ml-2">
+          <Link to={express ? "/visita-express" : "/visitas"}>
+            <ArrowLeft className="mr-1 h-4 w-4" /> {t("visits.back")}
+          </Link>
+        </Button>
+        <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
+          {(query.error as Error | null)?.message ?? "—"}
+        </div>
+      </div>
+    );
+  }
+  return <VisitForm key={visitEventId} express={express} initial={query.data} />;
+}
+
+/**
+ * Formulário de visita. `express` = Visita Express: só agenda, o nome da visita
+ * é gerado a partir do primeiro visitante e o solicitante é o anfitrião.
+ * `initial` = edição de uma visita existente (site e solicitante ficam fixos).
+ */
+export function VisitForm({
+  express = false,
+  initial,
+}: {
+  express?: boolean;
+  initial?: VisitInitial;
+}) {
+  const { t } = useT();
+  const qc = useQueryClient();
   const navigate = useNavigate();
+  const editing = Boolean(initial);
+  const listPath = express ? "/visita-express" : "/visitas";
   const defaultSite = useDefaultSiteId();
+  const cfg = useArgusConfig();
+  const visitActiveProfile = useActiveProfile();
   // Opção de Configurações: vincular o visitante a uma identidade (habilita foto).
   // Na Visita Express a foto do visitante fica sempre disponível.
-  const linkVisitor = Boolean(useArgusConfig().linkVisitorToIdentity) || express;
+  const linkVisitor = Boolean(cfg.linkVisitorToIdentity) || express;
+  // Exigências do visitante na Visita Express (Configurações do cliente).
+  const clientSettings = useClientSettings(visitActiveProfile).data;
+  const emailRequired = express && Boolean(clientSettings?.visitorEmailRequired);
+  const photoRequired = express && Boolean(clientSettings?.visitorPhotoRequired);
+  // Visita Express: o nome é gerado a partir do visitante. Na edição, só é
+  // regenerado se o nome atual tiver sido gerado assim (não sobrescreve um nome livre).
+  const autoName =
+    express && (!initial || initial.name.trim() === expressVisitName(initial.visitors[0]));
 
   // "now" = Fluxo A (cria + check-in); "schedule" = Fluxo B (só agenda).
-  const [mode, setMode] = useState<"now" | "schedule">(express ? "schedule" : "now");
-  const [name, setName] = useState("");
-  const [reason, setReason] = useState("");
-  const [siteId, setSiteId] = useState<string>(defaultSite ?? "");
+  const [mode, setMode] = useState<"now" | "schedule">(express || editing ? "schedule" : "now");
+  const [name, setName] = useState(initial?.name ?? "");
+  const [reason, setReason] = useState(initial?.reason ?? "");
+  const [siteId, setSiteId] = useState<string>(initial?.siteId ?? defaultSite ?? "");
   // Nova visita acompanha o site padrão, inclusive quando trocado na topbar.
   useEffect(() => {
-    if (defaultSite) setSiteId(defaultSite);
-  }, [defaultSite]);
+    if (!editing && defaultSite) setSiteId(defaultSite);
+  }, [editing, defaultSite]);
   // Padrão: início = agora, término = agora + 12h (ambos editáveis).
-  const [start, setStart] = useState(() => toLocalInput(new Date()));
-  const [end, setEnd] = useState(() => defaultEnd(new Date()));
-  const [requester, setRequester] = useState<Picked | null>(null);
-  const [hosts, setHosts] = useState<Picked[]>([]);
-  const [visitors, setVisitors] = useState<VisitorRow[]>([{ ...EMPTY_VISITOR }]);
+  const [start, setStart] = useState(() => initial?.start ?? toLocalInput(new Date()));
+  const [end, setEnd] = useState(() => initial?.end ?? defaultEnd(new Date()));
+  const [requester, setRequester] = useState<Picked | null>(initial?.requester ?? null);
+  const [hosts, setHosts] = useState<Picked[]>(initial?.hosts ?? []);
+  const [visitors, setVisitors] = useState<VisitorRow[]>(
+    initial?.visitors ?? [{ ...EMPTY_VISITOR }],
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
   // Fluxo A concluído: visitantes com check-in, aguardando a credencial.
   const [checkedIn, setCheckedIn] = useState<VisitVisitor[] | null>(null);
 
-  const visitActiveProfile = useActiveProfile();
   // Empresas do cliente: sugestões do campo "Empresa" do visitante.
   const companiesQuery = useQuery({
     queryKey: ["companies", visitActiveProfile],
@@ -183,13 +365,46 @@ export function VisitForm({ express = false }: { express?: boolean }) {
     plannedProfiles[0] ??
     siteProfiles.find((p) => p.isDefault) ??
     siteProfiles[0];
-  const reasons = profile?.plannedVisitSettings?.visitReasons ?? [];
+  const profileReasons = profile?.plannedVisitSettings?.visitReasons ?? [];
+  // Na edição, o motivo original continua válido mesmo fora da lista do perfil.
+  const reasons =
+    initial?.reason && profileReasons.length > 0 && !profileReasons.includes(initial.reason)
+      ? [initial.reason, ...profileReasons]
+      : profileReasons;
   // Ao trocar de site/perfil, descarta o motivo que não existe na nova lista.
   const reasonsKey = reasons.join("|");
   useEffect(() => {
     if (reasons.length > 0 && reason && !reasons.includes(reason)) setReason("");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reasonsKey]);
+
+  // Área de visita (Visita Express): áreas do site habilitadas para visitas no ClearID.
+  const [locationId, setLocationId] = useState<string>("");
+  const locationsQuery = useQuery({
+    queryKey: ["visit-locations", siteId],
+    queryFn: () => argusApi.listVisitLocations(siteId),
+    enabled: express && Boolean(siteId),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+  const locations = locationsQuery.data ?? [];
+  const locationLabel = (id: string) => {
+    const l = locations.find((x) => sameId(x.locationId, id));
+    return l?.displayName || l?.name || id;
+  };
+  // Pré-seleção: a área padrão do usuário (Configurações), se for deste site;
+  // senão, a área padrão de visitas do site no ClearID.
+  useEffect(() => {
+    const list = locationsQuery.data;
+    if (editing || !list) return;
+    setLocationId((current) => {
+      if (current && list.some((l) => sameId(l.locationId, current))) return current;
+      const pick =
+        list.find((l) => sameId(l.locationId, cfg.defaultVisitorLocationId)) ??
+        list.find((l) => l.isDefaultVisitLocation);
+      return pick?.locationId ?? "";
+    });
+  }, [locationsQuery.data, editing, cfg.defaultVisitorLocationId]);
 
   const validate = () => {
     const e: Record<string, string> = {};
@@ -200,17 +415,35 @@ export function VisitForm({ express = false }: { express?: boolean }) {
     if (!end) e.end = t("visits.validation.required");
     if (start && end && new Date(end) <= new Date(start))
       e.end = t("visits.validation.endAfterStart");
-    if (!express && !requester) e.requester = t("visits.validation.required");
+    // Na edição o solicitante é fixo (o ClearID não permite trocá-lo).
+    if (!express && !editing && !requester) e.requester = t("visits.validation.required");
     if (hosts.length === 0) {
       e.hosts = t(express ? "visits.validation.required" : "visits.validation.atLeastOneHost");
     }
     if (!visitors.some((v) => v.fullName.trim()))
       e.visitors = t("visits.validation.atLeastOneVisitor");
-    // Para ter foto, o visitante vira uma identidade (2b) — exige nome e e-mail.
     visitors.forEach((v, i) => {
-      if (v.photo && (!v.fullName.trim() || !v.email.trim())) {
-        e[`visitor_${i}`] = t("visits.validation.photoNeedsIdentity");
+      const key = `visitor_${i}`;
+      const hasName = Boolean(v.fullName.trim());
+      const hasEmail = Boolean(v.email.trim());
+      if (!express) {
+        // Para ter foto, o visitante vira uma identidade (2b) — exige nome e e-mail.
+        if (v.photo && (!hasName || !hasEmail)) e[key] = t("visits.validation.photoNeedsIdentity");
+        return;
       }
+      // Visita Express: nome e documento sempre; e-mail e foto conforme as
+      // Configurações do cliente. Linha totalmente vazia é ignorada.
+      const blank =
+        !hasName && !hasEmail && !v.document.trim() && !v.companyName.trim() && !v.photo;
+      if (blank) return;
+      // Quem já está na visita não troca de foto por aqui.
+      const needsPhoto = photoRequired && !v.visitorId;
+      if (!hasName) e[key] = t("visits.validation.visitorNameRequired");
+      else if (!v.document.trim()) e[key] = t("visits.validation.documentRequired");
+      else if (emailRequired && !hasEmail) e[key] = t("visits.validation.emailRequired");
+      else if ((needsPhoto || v.photo) && !hasEmail)
+        e[key] = t("visits.validation.photoNeedsIdentity");
+      else if (needsPhoto && !v.photo) e[key] = t("visits.validation.photoRequired");
     });
     setErrors(e);
     return Object.keys(e).length === 0;
@@ -258,7 +491,8 @@ export function VisitForm({ express = false }: { express?: boolean }) {
       const identityIds: (string | null)[] = [];
       const builtVisitors = await Promise.all(
         rows.map(async (v, idx) => {
-          let identityId: string | null = null;
+          // Visitante já existente mantém a identidade vinculada.
+          let identityId: string | null = v.identityId ?? null;
           if (v.photo) {
             try {
               identityId = await resolveVisitorIdentity(v);
@@ -271,44 +505,64 @@ export function VisitForm({ express = false }: { express?: boolean }) {
           identityIds[idx] = identityId;
           const { firstName, lastName } = splitName(v.fullName);
           return {
+            ...(v.visitorId ? { visitorId: v.visitorId } : {}),
             firstName,
             lastName: lastName || null,
             email: v.email.trim() || null,
             ...(identityId ? { identityId } : {}),
+            ...(v.registrationCode ? { registrationCode: v.registrationCode } : {}),
           };
         }),
       );
 
-      const visit = await argusApi.createVisit({
-        visitEventName: express ? expressVisitName(rows[0]) : name.trim(),
-        startDateTimeUtc: toUtcIso(start),
-        endDateTimeUtc: toUtcIso(end),
-        reason: reason.trim(),
-        siteId,
-        // Visita Express: o solicitante é o próprio anfitrião.
-        requesterId: (express ? hosts[0] : requester!).identityId,
-        visitProfileId: profile?.visitProfileId ?? null,
-        // "Criar e receber agora" → type=Planned + check-in + credencial.
-        // "Apenas agendar" → sem type: só cria (sem check-in, sem credencial).
-        ...(mode === "now" ? { type: "Planned" } : {}),
-        hosts: hosts.map((h) => ({ identityId: h.identityId })),
-        visitors: builtVisitors,
-      });
+      const visit = initial
+        ? await argusApi.updateVisit(initial.visitEventId, {
+            visitEventName: autoName ? expressVisitName(rows[0]) : name.trim(),
+            startDateTimeUtc: toUtcIso(start),
+            endDateTimeUtc: toUtcIso(end),
+            reason: reason.trim(),
+            hosts: hosts.map((h) => ({ identityId: h.identityId })),
+            visitors: builtVisitors,
+            eTag: initial.eTag,
+          })
+        : await argusApi.createVisit({
+            visitEventName: autoName ? expressVisitName(rows[0]) : name.trim(),
+            startDateTimeUtc: toUtcIso(start),
+            endDateTimeUtc: toUtcIso(end),
+            reason: reason.trim(),
+            siteId,
+            // Visita Express: o solicitante é o próprio anfitrião.
+            requesterId: (express ? hosts[0] : requester!).identityId,
+            visitProfileId: profile?.visitProfileId ?? null,
+            ...(express && locationId ? { visitEventLocations: [{ locationId }] } : {}),
+            // "Criar e receber agora" → type=Planned + check-in + credencial.
+            // "Apenas agendar" → sem type: só cria (sem check-in, sem credencial).
+            ...(mode === "now" ? { type: "Planned" } : {}),
+            hosts: hosts.map((h) => ({ identityId: h.identityId })),
+            visitors: builtVisitors,
+          });
 
       // Cadastro do sistema: grava/atualiza os visitantes para pesquisas futuras.
-      // Falha aqui não desfaz a visita já criada no ClearID — só avisa.
+      // Falha aqui não desfaz a visita já gravada no ClearID — só avisa.
       try {
-        await argusApi.upsertVisitors(
-          rows.map((v, idx) => ({
-            id: v.recordId ?? null,
-            fullName: v.fullName.trim(),
-            email: v.email.trim() || null,
-            documentNumber: v.document.trim() || null,
-            companyId: v.companyId ?? null,
-            companyName: v.companyName.trim() || null,
-            identityId: identityIds[idx] ?? null,
-          })),
+        const indexed = rows.map((v, idx) => ({ v, idx }));
+        const toItem = ({ v, idx }: (typeof indexed)[number]) => ({
+          id: v.recordId ?? null,
+          fullName: v.fullName.trim(),
+          email: v.email.trim() || null,
+          documentNumber: v.document.trim() || null,
+          companyId: v.companyId ?? null,
+          companyName: v.companyName.trim() || null,
+          identityId: identityIds[idx] ?? null,
+        });
+        const added = indexed.filter(({ v }) => !v.visitorId);
+        // Quem já estava na visita não conta uma nova visita; sem cadastro,
+        // e-mail ou documento não há como localizá-lo (gravar duplicaria).
+        const kept = indexed.filter(
+          ({ v }) => v.visitorId && (v.recordId || v.email.trim() || v.document.trim()),
         );
+        if (added.length) await argusApi.upsertVisitors(added.map(toItem));
+        if (kept.length) await argusApi.upsertVisitors(kept.map(toItem), false);
       } catch (e) {
         toast.warning(t("visits.registryFailed", { message: (e as Error).message }));
       }
@@ -331,9 +585,18 @@ export function VisitForm({ express = false }: { express?: boolean }) {
       return { visit, visitors: after };
     },
     onSuccess: ({ visitors: vs }) => {
+      if (initial) {
+        toast.success(t("visits.updated"));
+        qc.invalidateQueries({ queryKey: ["visits"] });
+        qc.invalidateQueries({ queryKey: ["visit-visitors", initial.visitEventId] });
+        qc.removeQueries({ queryKey: ["visit-edit", initial.visitEventId] });
+        navigate({ to: listPath });
+        return;
+      }
       if (express) {
-        // Fica na tela, pronta para o próximo visitante (mantém anfitrião, motivo e site).
+        // Fica na tela, pronta para o próximo visitante (mantém anfitrião, motivo, site e área).
         toast.success(t("visits.createdScheduled"));
+        qc.invalidateQueries({ queryKey: ["visits"] });
         setVisitors([{ ...EMPTY_VISITOR }]);
         const now = new Date();
         setStart(toLocalInput(now));
@@ -407,7 +670,7 @@ export function VisitForm({ express = false }: { express?: boolean }) {
 
   return (
     <div className="space-y-6">
-      {express ? (
+      {express && !editing ? (
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             {t("visits.express.title")}
@@ -417,18 +680,19 @@ export function VisitForm({ express = false }: { express?: boolean }) {
       ) : (
         <div>
           <Button asChild variant="ghost" size="sm" className="-ml-2">
-            <Link to="/visitas">
+            <Link to={listPath}>
               <ArrowLeft className="mr-1 h-4 w-4" /> {t("visits.back")}
             </Link>
           </Button>
           <h1 className="mt-2 text-2xl font-semibold tracking-tight text-foreground">
-            {t("visits.newVisit")}
+            {editing ? t("visits.editVisit") : t("visits.newVisit")}
           </h1>
+          {editing && <p className="mt-1 text-sm text-muted-foreground">{t("visits.editHint")}</p>}
         </div>
       )}
 
-      {/* Seletor de modo (Fluxo A x Fluxo B) — a Visita Express só agenda. */}
-      {!express && (
+      {/* Seletor de modo (Fluxo A x Fluxo B) — Visita Express e edição não têm check-in. */}
+      {!express && !editing && (
         <Card>
           <CardHeader>
             <CardTitle className="text-base">{t("visits.mode")}</CardTitle>
@@ -494,7 +758,7 @@ export function VisitForm({ express = false }: { express?: boolean }) {
             )}
           </Field>
           <Field label={t("visits.site")} error={errors.siteId}>
-            <Select value={siteId} onValueChange={setSiteId}>
+            <Select value={siteId} onValueChange={setSiteId} disabled={editing}>
               <SelectTrigger>
                 <SelectValue placeholder={t("visits.selectSite")} />
               </SelectTrigger>
@@ -507,7 +771,46 @@ export function VisitForm({ express = false }: { express?: boolean }) {
               </SelectContent>
             </Select>
           </Field>
-          {!express && <div />}
+          {express ? (
+            <Field label={t("visits.area")}>
+              {editing ? (
+                // O ClearID não aceita trocar a área de uma visita já criada.
+                <>
+                  <div className="flex min-h-9 flex-wrap items-center gap-1">
+                    {initial!.locationIds.length === 0
+                      ? "—"
+                      : initial!.locationIds.map((id) => (
+                          <Badge key={id} variant="secondary">
+                            {locationLabel(id)}
+                          </Badge>
+                        ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{t("visits.areaLockedHint")}</p>
+                </>
+              ) : locationsQuery.isError ? (
+                <p className="text-xs text-destructive">
+                  {(locationsQuery.error as Error).message}
+                </p>
+              ) : locationsQuery.isSuccess && locations.length === 0 ? (
+                <p className="text-xs text-muted-foreground">{t("visits.areaEmpty")}</p>
+              ) : (
+                <Select value={locationId} onValueChange={setLocationId} disabled={!siteId}>
+                  <SelectTrigger>
+                    <SelectValue placeholder={t("visits.selectArea")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {locations.map((l) => (
+                      <SelectItem key={l.locationId} value={l.locationId}>
+                        {l.displayName || l.name || l.locationId}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
+            </Field>
+          ) : (
+            <div />
+          )}
           <Field label={t("visits.start")} error={errors.start}>
             <DateTimeField
               value={start}
@@ -532,8 +835,19 @@ export function VisitForm({ express = false }: { express?: boolean }) {
         <CardContent className="space-y-4">
           {express ? (
             <Field label={t("visits.host")} error={errors.hosts}>
-              {hosts[0] ? (
-                <Chip label={hosts[0].label} onRemove={() => setHosts([])} />
+              {hosts.length > 0 ? (
+                // Normalmente um só; visita criada fora da Express pode ter mais.
+                <div className="flex flex-wrap gap-1">
+                  {hosts.map((h) => (
+                    <Chip
+                      key={h.identityId}
+                      label={h.label}
+                      onRemove={() =>
+                        setHosts((prev) => prev.filter((x) => x.identityId !== h.identityId))
+                      }
+                    />
+                  ))}
+                </div>
               ) : (
                 <IdentityPicker allowAllSites onPick={(p) => setHosts([p])} />
               )}
@@ -541,7 +855,9 @@ export function VisitForm({ express = false }: { express?: boolean }) {
           ) : (
             <>
               <Field label={t("visits.requester")} error={errors.requester}>
-                {requester ? (
+                {editing ? (
+                  <Badge variant="secondary">{requester?.label ?? "—"}</Badge>
+                ) : requester ? (
                   <Chip label={requester.label} onRemove={() => setRequester(null)} />
                 ) : (
                   <IdentityPicker onPick={(p) => setRequester(p)} />
@@ -605,20 +921,25 @@ export function VisitForm({ express = false }: { express?: boolean }) {
               <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-[1.6fr_1.4fr_1fr_1.2fr_auto]">
                 <Input
                   aria-label={t("visits.fullName")}
-                  placeholder={t("visits.fullName")}
+                  aria-required={express}
+                  placeholder={express ? `${t("visits.fullName")} *` : t("visits.fullName")}
                   value={v.fullName}
                   onChange={(e) => updateVisitor(i, { fullName: e.target.value })}
                 />
                 <Input
                   type="email"
                   aria-label={t("common.email")}
-                  placeholder={t("common.email")}
+                  aria-required={emailRequired || photoRequired}
+                  placeholder={
+                    emailRequired || photoRequired ? `${t("common.email")} *` : t("common.email")
+                  }
                   value={v.email}
                   onChange={(e) => updateVisitor(i, { email: e.target.value })}
                 />
                 <Input
                   aria-label={t("visits.document")}
-                  placeholder={t("visits.document")}
+                  aria-required={express}
+                  placeholder={express ? `${t("visits.document")} *` : t("visits.document")}
                   value={v.document}
                   onChange={(e) => updateVisitor(i, { document: e.target.value })}
                 />
@@ -645,13 +966,21 @@ export function VisitForm({ express = false }: { express?: boolean }) {
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
-              {linkVisitor && (
+              {/* Visitante já existente na visita não troca de foto por aqui. */}
+              {linkVisitor && !v.visitorId && (
                 <>
                   <PhotoCapture
                     value={v.photo}
                     onChange={(blob) => updateVisitor(i, { photo: blob })}
                   />
-                  <p className="text-xs text-muted-foreground">{t("visits.photoHint")}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {photoRequired && (
+                      <span className="font-medium text-foreground">
+                        {t("visits.photoRequiredLabel")}{" "}
+                      </span>
+                    )}
+                    {t("visits.photoHint")}
+                  </p>
                 </>
               )}
               {errors[`visitor_${i}`] && (
@@ -664,14 +993,18 @@ export function VisitForm({ express = false }: { express?: boolean }) {
       </Card>
 
       <div className="flex justify-end gap-2">
-        {!express && (
-          <Button variant="outline" onClick={() => navigate({ to: "/visitas" })}>
+        {(!express || editing) && (
+          <Button variant="outline" onClick={() => navigate({ to: listPath })}>
             {t("common.cancel")}
           </Button>
         )}
         <Button onClick={submit} disabled={create.isPending}>
           {create.isPending && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
-          {mode === "now" ? t("visits.createAndCheckIn") : t("visits.schedule")}
+          {editing
+            ? t("visits.saveChanges")
+            : mode === "now"
+              ? t("visits.createAndCheckIn")
+              : t("visits.schedule")}
         </Button>
       </div>
     </div>

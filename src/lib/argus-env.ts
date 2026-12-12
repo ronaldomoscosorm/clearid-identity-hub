@@ -7,6 +7,9 @@ export interface ArgusEnvConfig {
   defaultSiteName?: string;
   defaultRuleId?: string;
   defaultRuleName?: string;
+  /** Área de visita (location do ClearID) pré-selecionada na Visita Express. */
+  defaultVisitorLocationId?: string;
+  defaultVisitorLocationName?: string;
   /**
    * Quando true, o cadastro de visita pode vincular o visitante a uma
    * identidade (habilita foto/credencial). Opcional — off por padrão.

@@ -45,18 +45,24 @@ export type Database = {
           default_custom_field_storage: string
           profile: string
           updated_at: string
+          visitor_email_required: boolean
+          visitor_photo_required: boolean
         }
         Insert: {
           created_at?: string
           default_custom_field_storage?: string
           profile: string
           updated_at?: string
+          visitor_email_required?: boolean
+          visitor_photo_required?: boolean
         }
         Update: {
           created_at?: string
           default_custom_field_storage?: string
           profile?: string
           updated_at?: string
+          visitor_email_required?: boolean
+          visitor_photo_required?: boolean
         }
         Relationships: []
       }
@@ -100,6 +106,8 @@ export type Database = {
           default_rule_name: string | null
           default_site_id: string | null
           default_site_name: string | null
+          default_visitor_location_id: string | null
+          default_visitor_location_name: string | null
           link_visitor_to_identity: boolean
           profile: string
           system_object_id: string | null
@@ -112,6 +120,8 @@ export type Database = {
           default_rule_name?: string | null
           default_site_id?: string | null
           default_site_name?: string | null
+          default_visitor_location_id?: string | null
+          default_visitor_location_name?: string | null
           link_visitor_to_identity?: boolean
           profile: string
           system_object_id?: string | null
@@ -124,6 +134,8 @@ export type Database = {
           default_rule_name?: string | null
           default_site_id?: string | null
           default_site_name?: string | null
+          default_visitor_location_id?: string | null
+          default_visitor_location_name?: string | null
           link_visitor_to_identity?: boolean
           profile?: string
           system_object_id?: string | null

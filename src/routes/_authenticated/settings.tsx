@@ -37,12 +37,20 @@ export const Route = createFileRoute("/_authenticated/settings")({
   component: Settings,
 });
 
+/** Valor do Select para "nenhuma área" (o Select não aceita valor vazio). */
+const NO_VISITOR_AREA = "__none__";
+
 function Settings() {
   const [cfg, setCfg] = useState<ArgusEnvConfig>(() => getConfig());
   const [lastResult, setLastResult] = useState<DiagnosticsResult | null>(null);
   const [siteId, setSiteId] = useState<string>(() => getConfiguredSiteId() ?? "");
   const [systemObjectId, setSystemObjectIdState] = useState<string>(() => getSystemObjectId() ?? "");
   const [ruleId, setRuleId] = useState<string>(() => getConfig().defaultRuleId ?? "");
+  // Área padrão de visita (Visita Express): área do site habilitada para visitas no ClearID.
+  const [visitorArea, setVisitorArea] = useState<{ id: string; name: string }>(() => ({
+    id: getConfig().defaultVisitorLocationId ?? "",
+    name: getConfig().defaultVisitorLocationName ?? "",
+  }));
   const qc = useQueryClient();
   const { t } = useT();
   const configuredProfile = useDefaultProfile();
@@ -67,6 +75,10 @@ function Settings() {
     setSiteId(d.defaultSiteId ?? "");
     setSystemObjectIdState(d.systemObjectId ?? "");
     setRuleId(d.defaultRuleId ?? "");
+    setVisitorArea({
+      id: d.defaultVisitorLocationId ?? "",
+      name: d.defaultVisitorLocationName ?? "",
+    });
     setCfg((c) => ({ ...c, linkVisitorToIdentity: d.linkVisitorToIdentity }));
     // Aplica também na topbar (default do usuário naquele cliente).
     setConfiguredSiteId(d.defaultSiteId ?? null);
@@ -84,6 +96,7 @@ function Settings() {
     setSiteId("");
     setSystemObjectIdState("");
     setRuleId("");
+    setVisitorArea({ id: "", name: "" });
     setConfiguredSiteId(null);
     setSystemObjectId(null);
     qc.invalidateQueries();
@@ -110,6 +123,19 @@ function Settings() {
     staleTime: 60_000,
   });
 
+  const visitAreasQuery = useQuery({
+    queryKey: ["argus", "visit-locations", configuredProfile, siteId],
+    queryFn: () => argusApi.listVisitLocations(siteId, configuredProfile),
+    enabled: Boolean(siteId),
+    staleTime: 60_000,
+    retry: false,
+  });
+  const visitAreas = (visitAreasQuery.data ?? []).slice().sort((a, b) =>
+    (a.displayName || a.name || "").localeCompare(b.displayName || b.name || "", "pt-BR", {
+      sensitivity: "base",
+    }),
+  );
+
   const test = useMutation({
     mutationFn: argusApi.diagnostics,
     onSuccess: (r) => {
@@ -131,6 +157,8 @@ function Settings() {
       defaultSiteName: siteName,
       defaultRuleId: ruleId || undefined,
       defaultRuleName: ruleName,
+      defaultVisitorLocationId: visitorArea.id || undefined,
+      defaultVisitorLocationName: visitorArea.id ? visitorArea.name : undefined,
     };
     saveConfig(nextCfg);
     setConfiguredSiteId(siteId || null);
@@ -154,6 +182,8 @@ function Settings() {
             defaultSiteName: siteName ?? null,
             defaultRuleId: ruleId || null,
             defaultRuleName: ruleName ?? null,
+            defaultVisitorLocationId: visitorArea.id || null,
+            defaultVisitorLocationName: visitorArea.id ? visitorArea.name || null : null,
             systemObjectId: systemObjectId || null,
             linkVisitorToIdentity: Boolean(cfg.linkVisitorToIdentity),
           },
@@ -291,7 +321,15 @@ function Settings() {
         <CardContent className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="site">{t("settings.site.label")}</Label>
-            <Select value={siteId} onValueChange={setSiteId} disabled={sitesQuery.isLoading || !!sitesQuery.error}>
+            <Select
+              value={siteId}
+              onValueChange={(v) => {
+                setSiteId(v);
+                // A área de visita pertence ao site: trocar o site limpa a escolha.
+                if (v !== siteId) setVisitorArea({ id: "", name: "" });
+              }}
+              disabled={sitesQuery.isLoading || !!sitesQuery.error}
+            >
               <SelectTrigger id="site">
                 <SelectValue placeholder={
                   sitesQuery.isLoading
@@ -363,6 +401,61 @@ function Settings() {
             {teamsQuery.error && (
               <p className="text-sm text-destructive">{(teamsQuery.error as Error).message}</p>
             )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">{t("settings.visitorArea.title")}</CardTitle>
+          <CardDescription>{t("settings.visitorArea.description")}</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="space-y-2">
+            <Label htmlFor="visitor-area">{t("settings.visitorArea.label")}</Label>
+            <Select
+              value={visitorArea.id || NO_VISITOR_AREA}
+              onValueChange={(v) => {
+                const area = visitAreas.find((a) => a.locationId === v);
+                setVisitorArea(
+                  area
+                    ? { id: area.locationId, name: area.displayName || area.name || "" }
+                    : { id: "", name: "" },
+                );
+              }}
+              disabled={!siteId || visitAreasQuery.isLoading || !!visitAreasQuery.error}
+            >
+              <SelectTrigger id="visitor-area">
+                <SelectValue
+                  placeholder={
+                    visitAreasQuery.isLoading
+                      ? t("settings.visitorArea.loading")
+                      : t("settings.visitorArea.placeholder")
+                  }
+                />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={NO_VISITOR_AREA}>{t("settings.visitorArea.none")}</SelectItem>
+                {/* Área salva que não veio na lista (ex.: falha ao carregar) continua visível. */}
+                {visitorArea.id && !visitAreas.some((a) => a.locationId === visitorArea.id) && (
+                  <SelectItem value={visitorArea.id}>
+                    {visitorArea.name || visitorArea.id}
+                  </SelectItem>
+                )}
+                {visitAreas.map((a) => (
+                  <SelectItem key={a.locationId} value={a.locationId}>
+                    {a.displayName || a.name || a.locationId}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {visitAreasQuery.error ? (
+              <p className="text-sm text-destructive">{(visitAreasQuery.error as Error).message}</p>
+            ) : !siteId ? (
+              <p className="text-xs text-muted-foreground">{t("settings.visitorArea.needsSite")}</p>
+            ) : visitAreasQuery.isSuccess && visitAreas.length === 0 ? (
+              <p className="text-xs text-muted-foreground">{t("settings.visitorArea.empty")}</p>
+            ) : null}
           </div>
         </CardContent>
       </Card>

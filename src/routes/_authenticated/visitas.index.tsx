@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, Plus, RefreshCw, LogIn, LogOut, Loader2, Trash2 } from "lucide-react";
+import { Search, Plus, RefreshCw, LogIn, LogOut, Loader2, Trash2, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { argusApi, ArgusApiError, type VisitEvent, type VisitVisitor } from "@/lib/argus-client";
 import { dateLocale, useT } from "@/lib/i18n";
@@ -208,6 +208,11 @@ function VisitCard({ visit, onChanged }: { visit: VisitEvent; onChanged: () => v
           <Badge variant={(visit.status ?? "").toLowerCase() === "approved" ? "default" : "outline"}>
             {visit.status || "—"}
           </Badge>
+          <Button variant="ghost" size="icon" title={t("visits.editVisit")} asChild>
+            <Link to="/visitas/$id" params={{ id: visit.visitEventId }}>
+              <Pencil className="h-4 w-4" />
+            </Link>
+          </Button>
           <Button
             variant="ghost"
             size="icon"

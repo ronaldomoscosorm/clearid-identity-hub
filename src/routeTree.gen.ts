@@ -34,7 +34,6 @@ import { Route as AuthenticatedRelatoriosPessoasRouteImport } from './routes/_au
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedSitesEmployerRouteImport } from './routes/_authenticated/sites-employer'
 import { Route as AuthenticatedTiposTrabalhadorRouteImport } from './routes/_authenticated/tipos-trabalhador'
-import { Route as AuthenticatedVisitaExpressRouteImport } from './routes/_authenticated/visita-express'
 import { Route as FotoTokenRouteImport } from './routes/foto.$token'
 import { Route as AuthenticatedEmpresasIndexRouteImport } from './routes/_authenticated/empresas.index'
 import { Route as AuthenticatedEmpresasIdRouteImport } from './routes/_authenticated/empresas.$id'
@@ -44,7 +43,10 @@ import { Route as AuthenticatedIdentitiesIdRouteImport } from './routes/_authent
 import { Route as AuthenticatedIdentitiesNewRouteImport } from './routes/_authenticated/identities.new'
 import { Route as AuthenticatedTerceirizadosIndexRouteImport } from './routes/_authenticated/terceirizados.index'
 import { Route as AuthenticatedTerceirizadosIdRouteImport } from './routes/_authenticated/terceirizados.$id'
+import { Route as AuthenticatedVisitaExpressIndexRouteImport } from './routes/_authenticated/visita-express.index'
+import { Route as AuthenticatedVisitaExpressIdRouteImport } from './routes/_authenticated/visita-express.$id'
 import { Route as AuthenticatedVisitasIndexRouteImport } from './routes/_authenticated/visitas.index'
+import { Route as AuthenticatedVisitasIdRouteImport } from './routes/_authenticated/visitas.$id'
 import { Route as AuthenticatedVisitasNovaRouteImport } from './routes/_authenticated/visitas.nova'
 
 const IndexRoute = IndexRouteImport.update({
@@ -185,12 +187,6 @@ const AuthenticatedTiposTrabalhadorRoute =
     path: '/tipos-trabalhador',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
-const AuthenticatedVisitaExpressRoute =
-  AuthenticatedVisitaExpressRouteImport.update({
-    id: '/visita-express',
-    path: '/visita-express',
-    getParentRoute: () => AuthenticatedRouteRoute,
-  } as any)
 const FotoTokenRoute = FotoTokenRouteImport.update({
   id: '/foto/$token',
   path: '/foto/$token',
@@ -243,12 +239,29 @@ const AuthenticatedTerceirizadosIdRoute =
     path: '/terceirizados/$id',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedVisitaExpressIndexRoute =
+  AuthenticatedVisitaExpressIndexRouteImport.update({
+    id: '/visita-express/',
+    path: '/visita-express/',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedVisitaExpressIdRoute =
+  AuthenticatedVisitaExpressIdRouteImport.update({
+    id: '/visita-express/$id',
+    path: '/visita-express/$id',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedVisitasIndexRoute =
   AuthenticatedVisitasIndexRouteImport.update({
     id: '/visitas/',
     path: '/visitas/',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedVisitasIdRoute = AuthenticatedVisitasIdRouteImport.update({
+  id: '/visitas/$id',
+  path: '/visitas/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedVisitasNovaRoute =
   AuthenticatedVisitasNovaRouteImport.update({
     id: '/visitas/nova',
@@ -281,17 +294,19 @@ export interface FileRoutesByFullPath {
   '/settings': typeof AuthenticatedSettingsRoute
   '/sites-employer': typeof AuthenticatedSitesEmployerRoute
   '/tipos-trabalhador': typeof AuthenticatedTiposTrabalhadorRoute
-  '/visita-express': typeof AuthenticatedVisitaExpressRoute
   '/foto/$token': typeof FotoTokenRoute
   '/empresas/$id': typeof AuthenticatedEmpresasIdRoute
   '/empresas/nova': typeof AuthenticatedEmpresasNovaRoute
   '/identities/$id': typeof AuthenticatedIdentitiesIdRoute
   '/identities/new': typeof AuthenticatedIdentitiesNewRoute
   '/terceirizados/$id': typeof AuthenticatedTerceirizadosIdRoute
+  '/visita-express/$id': typeof AuthenticatedVisitaExpressIdRoute
+  '/visitas/$id': typeof AuthenticatedVisitasIdRoute
   '/visitas/nova': typeof AuthenticatedVisitasNovaRoute
   '/empresas/': typeof AuthenticatedEmpresasIndexRoute
   '/identities/': typeof AuthenticatedIdentitiesIndexRoute
   '/terceirizados/': typeof AuthenticatedTerceirizadosIndexRoute
+  '/visita-express/': typeof AuthenticatedVisitaExpressIndexRoute
   '/visitas/': typeof AuthenticatedVisitasIndexRoute
 }
 export interface FileRoutesByTo {
@@ -317,17 +332,19 @@ export interface FileRoutesByTo {
   '/settings': typeof AuthenticatedSettingsRoute
   '/sites-employer': typeof AuthenticatedSitesEmployerRoute
   '/tipos-trabalhador': typeof AuthenticatedTiposTrabalhadorRoute
-  '/visita-express': typeof AuthenticatedVisitaExpressRoute
   '/foto/$token': typeof FotoTokenRoute
   '/empresas/$id': typeof AuthenticatedEmpresasIdRoute
   '/empresas/nova': typeof AuthenticatedEmpresasNovaRoute
   '/identities/$id': typeof AuthenticatedIdentitiesIdRoute
   '/identities/new': typeof AuthenticatedIdentitiesNewRoute
   '/terceirizados/$id': typeof AuthenticatedTerceirizadosIdRoute
+  '/visita-express/$id': typeof AuthenticatedVisitaExpressIdRoute
+  '/visitas/$id': typeof AuthenticatedVisitasIdRoute
   '/visitas/nova': typeof AuthenticatedVisitasNovaRoute
   '/empresas': typeof AuthenticatedEmpresasIndexRoute
   '/identities': typeof AuthenticatedIdentitiesIndexRoute
   '/terceirizados': typeof AuthenticatedTerceirizadosIndexRoute
+  '/visita-express': typeof AuthenticatedVisitaExpressIndexRoute
   '/visitas': typeof AuthenticatedVisitasIndexRoute
 }
 export interface FileRoutesById {
@@ -357,17 +374,19 @@ export interface FileRoutesById {
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/sites-employer': typeof AuthenticatedSitesEmployerRoute
   '/_authenticated/tipos-trabalhador': typeof AuthenticatedTiposTrabalhadorRoute
-  '/_authenticated/visita-express': typeof AuthenticatedVisitaExpressRoute
   '/foto/$token': typeof FotoTokenRoute
   '/_authenticated/empresas/$id': typeof AuthenticatedEmpresasIdRoute
   '/_authenticated/empresas/nova': typeof AuthenticatedEmpresasNovaRoute
   '/_authenticated/identities/$id': typeof AuthenticatedIdentitiesIdRoute
   '/_authenticated/identities/new': typeof AuthenticatedIdentitiesNewRoute
   '/_authenticated/terceirizados/$id': typeof AuthenticatedTerceirizadosIdRoute
+  '/_authenticated/visita-express/$id': typeof AuthenticatedVisitaExpressIdRoute
+  '/_authenticated/visitas/$id': typeof AuthenticatedVisitasIdRoute
   '/_authenticated/visitas/nova': typeof AuthenticatedVisitasNovaRoute
   '/_authenticated/empresas/': typeof AuthenticatedEmpresasIndexRoute
   '/_authenticated/identities/': typeof AuthenticatedIdentitiesIndexRoute
   '/_authenticated/terceirizados/': typeof AuthenticatedTerceirizadosIndexRoute
+  '/_authenticated/visita-express/': typeof AuthenticatedVisitaExpressIndexRoute
   '/_authenticated/visitas/': typeof AuthenticatedVisitasIndexRoute
 }
 export interface FileRouteTypes {
@@ -397,17 +416,19 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sites-employer'
     | '/tipos-trabalhador'
-    | '/visita-express'
     | '/foto/$token'
     | '/empresas/$id'
     | '/empresas/nova'
     | '/identities/$id'
     | '/identities/new'
     | '/terceirizados/$id'
+    | '/visita-express/$id'
+    | '/visitas/$id'
     | '/visitas/nova'
     | '/empresas/'
     | '/identities/'
     | '/terceirizados/'
+    | '/visita-express/'
     | '/visitas/'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -433,17 +454,19 @@ export interface FileRouteTypes {
     | '/settings'
     | '/sites-employer'
     | '/tipos-trabalhador'
-    | '/visita-express'
     | '/foto/$token'
     | '/empresas/$id'
     | '/empresas/nova'
     | '/identities/$id'
     | '/identities/new'
     | '/terceirizados/$id'
+    | '/visita-express/$id'
+    | '/visitas/$id'
     | '/visitas/nova'
     | '/empresas'
     | '/identities'
     | '/terceirizados'
+    | '/visita-express'
     | '/visitas'
   id:
     | '__root__'
@@ -472,17 +495,19 @@ export interface FileRouteTypes {
     | '/_authenticated/settings'
     | '/_authenticated/sites-employer'
     | '/_authenticated/tipos-trabalhador'
-    | '/_authenticated/visita-express'
     | '/foto/$token'
     | '/_authenticated/empresas/$id'
     | '/_authenticated/empresas/nova'
     | '/_authenticated/identities/$id'
     | '/_authenticated/identities/new'
     | '/_authenticated/terceirizados/$id'
+    | '/_authenticated/visita-express/$id'
+    | '/_authenticated/visitas/$id'
     | '/_authenticated/visitas/nova'
     | '/_authenticated/empresas/'
     | '/_authenticated/identities/'
     | '/_authenticated/terceirizados/'
+    | '/_authenticated/visita-express/'
     | '/_authenticated/visitas/'
   fileRoutesById: FileRoutesById
 }
@@ -669,13 +694,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTiposTrabalhadorRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/visita-express': {
-      id: '/_authenticated/visita-express'
-      path: '/visita-express'
-      fullPath: '/visita-express'
-      preLoaderRoute: typeof AuthenticatedVisitaExpressRouteImport
-      parentRoute: typeof AuthenticatedRouteRoute
-    }
     '/foto/$token': {
       id: '/foto/$token'
       path: '/foto/$token'
@@ -739,11 +757,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedTerceirizadosIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/visita-express/': {
+      id: '/_authenticated/visita-express/'
+      path: '/visita-express'
+      fullPath: '/visita-express/'
+      preLoaderRoute: typeof AuthenticatedVisitaExpressIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/visita-express/$id': {
+      id: '/_authenticated/visita-express/$id'
+      path: '/visita-express/$id'
+      fullPath: '/visita-express/$id'
+      preLoaderRoute: typeof AuthenticatedVisitaExpressIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/visitas/': {
       id: '/_authenticated/visitas/'
       path: '/visitas'
       fullPath: '/visitas/'
       preLoaderRoute: typeof AuthenticatedVisitasIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/visitas/$id': {
+      id: '/_authenticated/visitas/$id'
+      path: '/visitas/$id'
+      fullPath: '/visitas/$id'
+      preLoaderRoute: typeof AuthenticatedVisitasIdRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/visitas/nova': {
@@ -815,10 +854,12 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSitesEmployerRoute: typeof AuthenticatedSitesEmployerRoute
   AuthenticatedTiposTrabalhadorRoute: typeof AuthenticatedTiposTrabalhadorRoute
-  AuthenticatedVisitaExpressRoute: typeof AuthenticatedVisitaExpressRoute
   AuthenticatedTerceirizadosIdRoute: typeof AuthenticatedTerceirizadosIdRoute
+  AuthenticatedVisitaExpressIdRoute: typeof AuthenticatedVisitaExpressIdRoute
+  AuthenticatedVisitasIdRoute: typeof AuthenticatedVisitasIdRoute
   AuthenticatedVisitasNovaRoute: typeof AuthenticatedVisitasNovaRoute
   AuthenticatedTerceirizadosIndexRoute: typeof AuthenticatedTerceirizadosIndexRoute
+  AuthenticatedVisitaExpressIndexRoute: typeof AuthenticatedVisitaExpressIndexRoute
   AuthenticatedVisitasIndexRoute: typeof AuthenticatedVisitasIndexRoute
 }
 
@@ -850,10 +891,12 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSitesEmployerRoute: AuthenticatedSitesEmployerRoute,
   AuthenticatedTiposTrabalhadorRoute: AuthenticatedTiposTrabalhadorRoute,
-  AuthenticatedVisitaExpressRoute: AuthenticatedVisitaExpressRoute,
   AuthenticatedTerceirizadosIdRoute: AuthenticatedTerceirizadosIdRoute,
+  AuthenticatedVisitaExpressIdRoute: AuthenticatedVisitaExpressIdRoute,
+  AuthenticatedVisitasIdRoute: AuthenticatedVisitasIdRoute,
   AuthenticatedVisitasNovaRoute: AuthenticatedVisitasNovaRoute,
   AuthenticatedTerceirizadosIndexRoute: AuthenticatedTerceirizadosIndexRoute,
+  AuthenticatedVisitaExpressIndexRoute: AuthenticatedVisitaExpressIndexRoute,
   AuthenticatedVisitasIndexRoute: AuthenticatedVisitasIndexRoute,
 }
 

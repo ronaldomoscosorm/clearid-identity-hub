@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Settings2, ShieldBan } from "lucide-react";
+import { Settings2, ShieldBan, Zap } from "lucide-react";
 import { argusApi, useActiveProfile } from "@/lib/argus-client";
 import { useUserScope } from "@/lib/user-scope";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,6 +12,7 @@ import { isAdmin } from "@/lib/current-user";
 import {
   useClientSettings,
   useUpdateClientSettings,
+  useUpdateClientVisitorSettings,
   type CustomFieldStorage,
 } from "@/lib/client-settings";
 import { Button } from "@/components/ui/button";
@@ -124,6 +125,38 @@ function ClientSettingsPage() {
 
   const dirty = query.data ? storage !== query.data.defaultCustomFieldStorage : false;
 
+  // Visita Express: exigências do visitante (valem para todos os usuários do cliente).
+  const updateVisitor = useUpdateClientVisitorSettings();
+  const [visitorEmailRequired, setVisitorEmailRequired] = useState(false);
+  const [visitorPhotoRequired, setVisitorPhotoRequired] = useState(false);
+  useEffect(() => {
+    if (!query.data) return;
+    setVisitorEmailRequired(query.data.visitorEmailRequired);
+    setVisitorPhotoRequired(query.data.visitorPhotoRequired);
+  }, [query.data]);
+  const visitorDirty = query.data
+    ? visitorEmailRequired !== query.data.visitorEmailRequired ||
+      visitorPhotoRequired !== query.data.visitorPhotoRequired
+    : false;
+  const submitVisitor = () => {
+    updateVisitor.mutate(
+      { profile: activeProfile, visitorEmailRequired, visitorPhotoRequired },
+      {
+        onSuccess: () => {
+          audit({
+            action: "updated",
+            entityType: "client_settings",
+            entityId: activeProfile,
+            entityLabel: activeProfile,
+            summary: `Alterou os campos obrigatórios do visitante na Visita Express do cliente ${activeProfile}`,
+          });
+          toast.success("Configurações salvas.");
+        },
+        onError: (e) => toast.error((e as Error).message),
+      },
+    );
+  };
+
   const submit = () => {
     update.mutate(
       { profile: activeProfile, defaultCustomFieldStorage: storage },
@@ -205,6 +238,54 @@ function ClientSettingsPage() {
           <div className="flex justify-end">
             <Button onClick={submit} disabled={!dirty || update.isPending}>
               {update.isPending ? "Salvando..." : "Salvar"}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-base">
+            <Zap className="h-4 w-4" />
+            Visita Express
+          </CardTitle>
+          <CardDescription>
+            Dados do visitante exigidos na Visita Express. Nome e documento são sempre obrigatórios;
+            e-mail e foto são opcionais, a menos que sejam exigidos aqui.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <label className="flex cursor-pointer items-start gap-3">
+            <Switch
+              checked={visitorEmailRequired}
+              onCheckedChange={setVisitorEmailRequired}
+              disabled={query.isLoading || updateVisitor.isPending}
+            />
+            <span className="space-y-1">
+              <span className="block text-sm font-medium text-foreground">E-mail obrigatório</span>
+              <span className="block text-xs text-muted-foreground">
+                O agendamento só é aceito com o e-mail de cada visitante.
+              </span>
+            </span>
+          </label>
+          <label className="flex cursor-pointer items-start gap-3">
+            <Switch
+              checked={visitorPhotoRequired}
+              onCheckedChange={setVisitorPhotoRequired}
+              disabled={query.isLoading || updateVisitor.isPending}
+            />
+            <span className="space-y-1">
+              <span className="block text-sm font-medium text-foreground">Foto obrigatória</span>
+              <span className="block text-xs text-muted-foreground">
+                O agendamento só é aceito com a foto de cada visitante. O visitante com foto é
+                cadastrado como pessoa (Visitor) no ClearID, o que também exige o e-mail.
+              </span>
+            </span>
+          </label>
+
+          <div className="flex justify-end">
+            <Button onClick={submitVisitor} disabled={!visitorDirty || updateVisitor.isPending}>
+              {updateVisitor.isPending ? "Salvando..." : "Salvar"}
             </Button>
           </div>
         </CardContent>

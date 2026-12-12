@@ -1120,6 +1120,20 @@ export interface VisitEvent {
   eTag?: string | null;
   hosts?: { identityId: string; displayName?: string | null }[] | null;
   visitors?: VisitVisitor[] | null;
+  /** Áreas (locations) escolhidas para a visita. */
+  visitEventLocations?: { locationId: string }[] | null;
+}
+
+/** Área do site habilitada para visitas no ClearID (visit configurations). */
+export interface VisitLocation {
+  siteId?: string | null;
+  locationId: string;
+  name?: string | null;
+  displayName?: string | null;
+  isVisitable?: boolean;
+  isPreauthorizable?: boolean;
+  /** Área padrão de visitas do site no ClearID. */
+  isDefaultVisitLocation?: boolean;
 }
 
 // ---- Auditoria de atividades ----
@@ -1207,9 +1221,31 @@ export interface CreateVisitPayload {
     email?: string | null;
     identityId?: string | null;
   }[];
+  /** Áreas da visita. O ClearID só aceita na criação (não há como trocar depois). */
+  visitEventLocations?: { locationId: string }[];
   internalNotes?: string | null;
   visitProfileId?: string | null;
   type?: string | null;
+}
+
+/** Atualização de visita: site e solicitante não são alteráveis no ClearID. */
+export interface UpdateVisitPayload {
+  visitEventName: string;
+  startDateTimeUtc: string;
+  endDateTimeUtc: string;
+  reason?: string | null;
+  hosts: { identityId: string }[];
+  /** Com `visitorId` edita o visitante; sem ele, adiciona. Os omitidos saem da visita. */
+  visitors: {
+    visitorId?: string | null;
+    firstName: string;
+    lastName?: string | null;
+    email?: string | null;
+    identityId?: string | null;
+    registrationCode?: string | null;
+  }[];
+  /** Versão lida (concorrência); vazio = o backend resolve a atual. */
+  eTag?: string | null;
 }
 
 export interface CredentialUpsert {
@@ -1564,12 +1600,17 @@ export const argusApi = {
     skip?: number;
     take?: number;
     siteId?: string | null;
+    /** Todas as áreas do cliente, sem restringir ao site padrão do usuário. */
+    allSites?: boolean;
   }): Promise<ClearIdLocation[]> => {
     const q = new URLSearchParams();
     q.set("skip", String(params?.skip ?? 0));
     q.set("take", String(params?.take ?? 200));
     const data = await unwrap<{ results?: ClearIdLocation[] } | ClearIdLocation[]>(
-      argusFetch(`/api/locations?${q.toString()}`, undefined, { siteId: params?.siteId }),
+      argusFetch(`/api/locations?${q.toString()}`, undefined, {
+        siteId: params?.siteId,
+        allSites: params?.allSites,
+      }),
     );
     if (Array.isArray(data)) return data;
     return data?.results ?? [];
@@ -2141,6 +2182,18 @@ export const argusApi = {
     return data?.visitProfiles ?? [];
   },
 
+  /** Áreas do site que podem receber visitas (ClearID, visit configurations). */
+  listVisitLocations: async (siteId: string, environment?: string): Promise<VisitLocation[]> => {
+    const data = await unwrap<{ locations?: VisitLocation[] } | VisitLocation[]>(
+      argusFetch(`/api/sites/${encodeURIComponent(siteId)}/visit-locations`, undefined, {
+        siteId,
+        environment,
+      }),
+    );
+    const list = Array.isArray(data) ? data : (data?.locations ?? []);
+    return list.filter((l) => l.locationId);
+  },
+
   /** Busca visitas. `futureOnly` limita às que ainda vão ocorrer. */
   listVisits: async (params?: {
     searchTerm?: string;
@@ -2211,6 +2264,14 @@ export const argusApi = {
   createVisit: (payload: CreateVisitPayload) =>
     unwrap<VisitEvent>(
       argusFetch(`/api/visits`, { method: "POST", body: JSON.stringify(payload) }),
+    ),
+
+  updateVisit: (visitEventId: string, payload: UpdateVisitPayload) =>
+    unwrap<VisitEvent>(
+      argusFetch(`/api/visits/${encodeURIComponent(visitEventId)}`, {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      }),
     ),
 
   /** Visitantes da visita — traz o visitorId e o identityId (necessário p/ credencial). */

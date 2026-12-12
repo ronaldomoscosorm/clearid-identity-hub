@@ -12,6 +12,9 @@ export interface UserClientDefaults {
   defaultSiteName: string | null;
   defaultRuleId: string | null;
   defaultRuleName: string | null;
+  /** Área de visita (location do ClearID) pré-selecionada na Visita Express. */
+  defaultVisitorLocationId: string | null;
+  defaultVisitorLocationName: string | null;
   systemObjectId: string | null;
   linkVisitorToIdentity: boolean;
 }
@@ -21,6 +24,8 @@ const EMPTY: UserClientDefaults = {
   defaultSiteName: null,
   defaultRuleId: null,
   defaultRuleName: null,
+  defaultVisitorLocationId: null,
+  defaultVisitorLocationName: null,
   systemObjectId: null,
   linkVisitorToIdentity: false,
 };
@@ -40,6 +45,8 @@ export function applyUserClientDefaults(d: UserClientDefaults) {
     defaultSiteName: d.defaultSiteName ?? undefined,
     defaultRuleId: d.defaultRuleId ?? undefined,
     defaultRuleName: d.defaultRuleName ?? undefined,
+    defaultVisitorLocationId: d.defaultVisitorLocationId ?? undefined,
+    defaultVisitorLocationName: d.defaultVisitorLocationName ?? undefined,
     linkVisitorToIdentity: d.linkVisitorToIdentity,
   });
 }
@@ -52,9 +59,8 @@ export function useUserClientDefaults(userKey: string | undefined, profile: stri
     queryFn: async (): Promise<UserClientDefaults> => {
       const { data, error } = await supabase
         .from("user_client_defaults")
-        .select(
-          "default_site_id,default_site_name,default_rule_id,default_rule_name,system_object_id,link_visitor_to_identity",
-        )
+        // "*": colunas ainda não migradas no banco apenas ficam ausentes (não quebram a leitura).
+        .select("*")
         .eq("user_key", userKey!)
         .eq("profile", profile)
         .maybeSingle();
@@ -65,6 +71,8 @@ export function useUserClientDefaults(userKey: string | undefined, profile: stri
         defaultSiteName: data.default_site_name ?? null,
         defaultRuleId: data.default_rule_id ?? null,
         defaultRuleName: data.default_rule_name ?? null,
+        defaultVisitorLocationId: data.default_visitor_location_id ?? null,
+        defaultVisitorLocationName: data.default_visitor_location_name ?? null,
         systemObjectId: data.system_object_id ?? null,
         linkVisitorToIdentity: data.link_visitor_to_identity ?? false,
       };
@@ -89,6 +97,8 @@ export function useUpdateUserClientDefaults() {
           default_site_name: input.defaults.defaultSiteName,
           default_rule_id: input.defaults.defaultRuleId,
           default_rule_name: input.defaults.defaultRuleName,
+          default_visitor_location_id: input.defaults.defaultVisitorLocationId,
+          default_visitor_location_name: input.defaults.defaultVisitorLocationName,
           system_object_id: input.defaults.systemObjectId,
           link_visitor_to_identity: input.defaults.linkVisitorToIdentity,
         },
@@ -126,10 +136,12 @@ export function useUpdateUserDefaultProfile() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async (input: { userKey: string; defaultProfile: string }) => {
-      const { error } = await supabase.from("user_defaults").upsert(
-        { user_key: input.userKey, default_profile: input.defaultProfile },
-        { onConflict: "user_key" },
-      );
+      const { error } = await supabase
+        .from("user_defaults")
+        .upsert(
+          { user_key: input.userKey, default_profile: input.defaultProfile },
+          { onConflict: "user_key" },
+        );
       if (error) throw new Error(error.message);
     },
     onSuccess: (_r, vars) => {
