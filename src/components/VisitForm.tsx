@@ -97,7 +97,8 @@ export function VisitForm({ express = false }: { express?: boolean }) {
   const navigate = useNavigate();
   const defaultSite = useDefaultSiteId();
   // Opção de Configurações: vincular o visitante a uma identidade (habilita foto).
-  const linkVisitor = Boolean(useArgusConfig().linkVisitorToIdentity);
+  // Na Visita Express a foto do visitante fica sempre disponível.
+  const linkVisitor = Boolean(useArgusConfig().linkVisitorToIdentity) || express;
 
   // "now" = Fluxo A (cria + check-in); "schedule" = Fluxo B (só agenda).
   const [mode, setMode] = useState<"now" | "schedule">(express ? "schedule" : "now");
