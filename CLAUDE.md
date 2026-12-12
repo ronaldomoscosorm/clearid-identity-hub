@@ -1,0 +1,56 @@
+# Argus ClearID — console web
+
+@AGENTS.md
+
+Console de cadastro de pessoas, visitas e relatórios de acesso sobre o Genetec ClearID.
+Projeto conectado ao Lovable: o que vai para a `main` aparece lá.
+
+## Comandos
+- Dev: `npm run dev` (porta 8080). No Claude Code, usar a configuração `dev` de `.claude/launch.json`, nunca o Bash
+- Tipos: `npx tsc --noEmit`
+- Lint e formato: `npx eslint <arquivos>` e `npx prettier --check <arquivos>`
+- Build para o IIS: `npm run build:node` (o `build` padrão gera Cloudflare Workers); passo a passo em `deploy/DEPLOY-IIS.md`
+- Não há suíte de testes: validar com tsc, eslint e a tela no navegador
+
+## Stack
+TanStack Start (rotas por arquivo), React 19, TypeScript, Vite, Tailwind 4, shadcn/Radix,
+React Query 5, Supabase JS. Dependências pelo `bun.lock`; o `bunfig.toml` segura por 24 h
+pacotes recém-publicados e nenhuma exceção entra sem confirmação do usuário.
+
+## Onde fica cada coisa
+- `src/routes/_authenticated/` — uma tela por arquivo; `src/routes/foto.$token.tsx` é a página pública da campanha de fotos
+- `src/routeTree.gen.ts` — gerado; não editar
+- `src/components/AppShell.tsx` — menu lateral (`NAV`) e cabeçalho (cliente, site, idioma)
+- `src/lib/argus-client.ts` — cliente da ArgusClearId.Api (`argusApi`, `argusFetch`)
+- `src/lib/corporatedata-client.ts` — clientes e sites do cabeçalho (CorporateData do Portal Argus)
+- `src/lib/i18n-dict.ts` — textos em PT, EN e ES; toda string de tela passa por `useT()`
+- `src/integrations/supabase/types.ts` — tipos do banco; atualizar junto com cada migration
+- `supabase/migrations/` — SQL do banco (`AAAAMMDDHHMMSS_descricao.sql`); o usuário executa no Supabase
+- `docs/manual/` — Manual do Usuário (.docx e .pdf)
+
+## Cliente e site em efeito
+- `useActiveProfile()` devolve o cliente (conta ClearID); `useDefaultSiteId()`, o site escolhido no cabeçalho ou o padrão do usuário
+- `argusFetch` envia o cliente em `X-ClearId-Environment` e o site em `siteId` + `X-Site-Id`; `allSites: true` consulta sem site
+- Trocar o cliente limpa o cache do React Query; trocar o site não invalida nada. Toda consulta que depende de cliente ou site leva os dois na `queryKey`, senão a tela mostra dado do contexto anterior
+- Usuário com escopo só vê os sites liberados: filtrar listas com `useUserScope()`
+
+## Regras de negócio que atravessam telas
+- Site de um acesso (Eventos, Permanência, Evacuação): site da leitora, depois site da área, depois site do cadastro da pessoa. A regra está nas views `access_events_view` e `access_movements_view`
+- Pessoa salva sem regra recebe a regra padrão do site dela (`ensureDefaultRule`)
+- Menus vêm do perfil do Portal Argus. Tela nova pede três coisas: item em `NAV`, entrada no `MenuCatalog` da ArgusClearId.Api e seed de menu em `PortalArgus/sql/supabase/`
+
+## Sistemas ao redor
+- `../ArgusClearID` — ArgusClearId.Api e ArgusSCSaaS (.NET, Azure DevOps)
+- `../PortalArgus` — login/SSO (ArthosMFA), CorporateData e o Portal; `PortalArgus/PortalArgus` é um repositório Git separado
+- Supabase (PostgreSQL) — o front lê e grava direto nele
+
+## Produção
+- `clearid.portalargus.com.br` e o Supabase são produção. O `.env` local aponta para a API e o banco reais
+- Rodando localmente: só consultas. Não confirmar gravações, importações, sincronizações nem nada que envie e-mail
+- Teste com usuário simulado: `VITE_DEV_MOCK_USER` e `VITE_DEV_MOCK_MENUS` no `.env` (ficam comentadas; comentar de novo ao terminar) e bloquear na página as chamadas que gravam
+- `.env` e planilhas com dados pessoais não entram no Git
+
+## Manual do Usuário
+- Editar o `.docx` de `docs/manual/` no lugar e gerar o PDF pelo LibreOffice
+- Cada edição ganha uma linha na tabela "Histórico de versões", continuando a numeração
+- A cópia oficial fica no SharePoint e é o usuário quem a substitui
