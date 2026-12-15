@@ -2095,6 +2095,16 @@ export const argusApi = {
   getIdentity: (id: string) =>
     unwrap<ClearIdIdentity>(argusFetch(`/api/identities/${encodeURIComponent(id)}`)),
 
+  /** Dados da pessoa sem a foto e sem o site do cabeçalho (consultas em lote). */
+  getIdentitySummary: (id: string, environment: string) =>
+    unwrap<ClearIdIdentity>(
+      argusFetch(
+        `/api/identities/${encodeURIComponent(id)}?includePicture=false`,
+        {},
+        { environment, allSites: true },
+      ),
+    ),
+
   createIdentity: (data: IdentityUpsert) =>
     unwrap<ClearIdIdentity>(
       argusFetch(`/api/identities`, {

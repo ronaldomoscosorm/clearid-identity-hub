@@ -31,9 +31,11 @@ import { Route as AuthenticatedRelatoriosEvacuacaoRouteImport } from './routes/_
 import { Route as AuthenticatedRelatoriosEventosRouteImport } from './routes/_authenticated/relatorios-eventos'
 import { Route as AuthenticatedRelatoriosPermanenciaRouteImport } from './routes/_authenticated/relatorios-permanencia'
 import { Route as AuthenticatedRelatoriosPessoasRouteImport } from './routes/_authenticated/relatorios-pessoas'
+import { Route as AuthenticatedRelatoriosValidadesRouteImport } from './routes/_authenticated/relatorios-validades'
 import { Route as AuthenticatedSettingsRouteImport } from './routes/_authenticated/settings'
 import { Route as AuthenticatedSitesEmployerRouteImport } from './routes/_authenticated/sites-employer'
 import { Route as AuthenticatedTiposTrabalhadorRouteImport } from './routes/_authenticated/tipos-trabalhador'
+import { Route as EvacuacaoChaveRouteImport } from './routes/evacuacao.$chave'
 import { Route as FotoTokenRouteImport } from './routes/foto.$token'
 import { Route as AuthenticatedEmpresasIndexRouteImport } from './routes/_authenticated/empresas.index'
 import { Route as AuthenticatedEmpresasIdRouteImport } from './routes/_authenticated/empresas.$id'
@@ -170,6 +172,12 @@ const AuthenticatedRelatoriosPessoasRoute =
     path: '/relatorios-pessoas',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedRelatoriosValidadesRoute =
+  AuthenticatedRelatoriosValidadesRouteImport.update({
+    id: '/relatorios-validades',
+    path: '/relatorios-validades',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedSettingsRoute = AuthenticatedSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
@@ -187,6 +195,11 @@ const AuthenticatedTiposTrabalhadorRoute =
     path: '/tipos-trabalhador',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const EvacuacaoChaveRoute = EvacuacaoChaveRouteImport.update({
+  id: '/evacuacao/$chave',
+  path: '/evacuacao/$chave',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FotoTokenRoute = FotoTokenRouteImport.update({
   id: '/foto/$token',
   path: '/foto/$token',
@@ -291,9 +304,11 @@ export interface FileRoutesByFullPath {
   '/relatorios-eventos': typeof AuthenticatedRelatoriosEventosRoute
   '/relatorios-permanencia': typeof AuthenticatedRelatoriosPermanenciaRoute
   '/relatorios-pessoas': typeof AuthenticatedRelatoriosPessoasRoute
+  '/relatorios-validades': typeof AuthenticatedRelatoriosValidadesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/sites-employer': typeof AuthenticatedSitesEmployerRoute
   '/tipos-trabalhador': typeof AuthenticatedTiposTrabalhadorRoute
+  '/evacuacao/$chave': typeof EvacuacaoChaveRoute
   '/foto/$token': typeof FotoTokenRoute
   '/empresas/$id': typeof AuthenticatedEmpresasIdRoute
   '/empresas/nova': typeof AuthenticatedEmpresasNovaRoute
@@ -329,9 +344,11 @@ export interface FileRoutesByTo {
   '/relatorios-eventos': typeof AuthenticatedRelatoriosEventosRoute
   '/relatorios-permanencia': typeof AuthenticatedRelatoriosPermanenciaRoute
   '/relatorios-pessoas': typeof AuthenticatedRelatoriosPessoasRoute
+  '/relatorios-validades': typeof AuthenticatedRelatoriosValidadesRoute
   '/settings': typeof AuthenticatedSettingsRoute
   '/sites-employer': typeof AuthenticatedSitesEmployerRoute
   '/tipos-trabalhador': typeof AuthenticatedTiposTrabalhadorRoute
+  '/evacuacao/$chave': typeof EvacuacaoChaveRoute
   '/foto/$token': typeof FotoTokenRoute
   '/empresas/$id': typeof AuthenticatedEmpresasIdRoute
   '/empresas/nova': typeof AuthenticatedEmpresasNovaRoute
@@ -371,9 +388,11 @@ export interface FileRoutesById {
   '/_authenticated/relatorios-eventos': typeof AuthenticatedRelatoriosEventosRoute
   '/_authenticated/relatorios-permanencia': typeof AuthenticatedRelatoriosPermanenciaRoute
   '/_authenticated/relatorios-pessoas': typeof AuthenticatedRelatoriosPessoasRoute
+  '/_authenticated/relatorios-validades': typeof AuthenticatedRelatoriosValidadesRoute
   '/_authenticated/settings': typeof AuthenticatedSettingsRoute
   '/_authenticated/sites-employer': typeof AuthenticatedSitesEmployerRoute
   '/_authenticated/tipos-trabalhador': typeof AuthenticatedTiposTrabalhadorRoute
+  '/evacuacao/$chave': typeof EvacuacaoChaveRoute
   '/foto/$token': typeof FotoTokenRoute
   '/_authenticated/empresas/$id': typeof AuthenticatedEmpresasIdRoute
   '/_authenticated/empresas/nova': typeof AuthenticatedEmpresasNovaRoute
@@ -413,9 +432,11 @@ export interface FileRouteTypes {
     | '/relatorios-eventos'
     | '/relatorios-permanencia'
     | '/relatorios-pessoas'
+    | '/relatorios-validades'
     | '/settings'
     | '/sites-employer'
     | '/tipos-trabalhador'
+    | '/evacuacao/$chave'
     | '/foto/$token'
     | '/empresas/$id'
     | '/empresas/nova'
@@ -451,9 +472,11 @@ export interface FileRouteTypes {
     | '/relatorios-eventos'
     | '/relatorios-permanencia'
     | '/relatorios-pessoas'
+    | '/relatorios-validades'
     | '/settings'
     | '/sites-employer'
     | '/tipos-trabalhador'
+    | '/evacuacao/$chave'
     | '/foto/$token'
     | '/empresas/$id'
     | '/empresas/nova'
@@ -492,9 +515,11 @@ export interface FileRouteTypes {
     | '/_authenticated/relatorios-eventos'
     | '/_authenticated/relatorios-permanencia'
     | '/_authenticated/relatorios-pessoas'
+    | '/_authenticated/relatorios-validades'
     | '/_authenticated/settings'
     | '/_authenticated/sites-employer'
     | '/_authenticated/tipos-trabalhador'
+    | '/evacuacao/$chave'
     | '/foto/$token'
     | '/_authenticated/empresas/$id'
     | '/_authenticated/empresas/nova'
@@ -514,6 +539,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  EvacuacaoChaveRoute: typeof EvacuacaoChaveRoute
   FotoTokenRoute: typeof FotoTokenRoute
 }
 
@@ -673,6 +699,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedRelatoriosPessoasRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/relatorios-validades': {
+      id: '/_authenticated/relatorios-validades'
+      path: '/relatorios-validades'
+      fullPath: '/relatorios-validades'
+      preLoaderRoute: typeof AuthenticatedRelatoriosValidadesRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/settings': {
       id: '/_authenticated/settings'
       path: '/settings'
@@ -693,6 +726,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/tipos-trabalhador'
       preLoaderRoute: typeof AuthenticatedTiposTrabalhadorRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/evacuacao/$chave': {
+      id: '/evacuacao/$chave'
+      path: '/evacuacao/$chave'
+      fullPath: '/evacuacao/$chave'
+      preLoaderRoute: typeof EvacuacaoChaveRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/foto/$token': {
       id: '/foto/$token'
@@ -851,6 +891,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedRelatoriosEventosRoute: typeof AuthenticatedRelatoriosEventosRoute
   AuthenticatedRelatoriosPermanenciaRoute: typeof AuthenticatedRelatoriosPermanenciaRoute
   AuthenticatedRelatoriosPessoasRoute: typeof AuthenticatedRelatoriosPessoasRoute
+  AuthenticatedRelatoriosValidadesRoute: typeof AuthenticatedRelatoriosValidadesRoute
   AuthenticatedSettingsRoute: typeof AuthenticatedSettingsRoute
   AuthenticatedSitesEmployerRoute: typeof AuthenticatedSitesEmployerRoute
   AuthenticatedTiposTrabalhadorRoute: typeof AuthenticatedTiposTrabalhadorRoute
@@ -888,6 +929,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedRelatoriosPermanenciaRoute:
     AuthenticatedRelatoriosPermanenciaRoute,
   AuthenticatedRelatoriosPessoasRoute: AuthenticatedRelatoriosPessoasRoute,
+  AuthenticatedRelatoriosValidadesRoute: AuthenticatedRelatoriosValidadesRoute,
   AuthenticatedSettingsRoute: AuthenticatedSettingsRoute,
   AuthenticatedSitesEmployerRoute: AuthenticatedSitesEmployerRoute,
   AuthenticatedTiposTrabalhadorRoute: AuthenticatedTiposTrabalhadorRoute,
@@ -906,6 +948,7 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  EvacuacaoChaveRoute: EvacuacaoChaveRoute,
   FotoTokenRoute: FotoTokenRoute,
 }
 export const routeTree = rootRouteImport

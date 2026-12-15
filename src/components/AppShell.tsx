@@ -15,6 +15,7 @@ import {
   ChevronDown,
   Globe,
   ListChecks,
+  CalendarClock,
   RefreshCw,
   Hourglass,
   Building2,
@@ -168,6 +169,7 @@ const NAV: NavEntry[] = [
       { to: "/relatorios-eventos", icon: DoorOpen, key: "nav.relatorios-eventos" },
       { to: "/relatorios-permanencia", icon: Clock, key: "nav.relatorios-permanencia" },
       { to: "/relatorios-evacuacao", icon: Siren, key: "nav.relatorios-evacuacao" },
+      { to: "/relatorios-validades", icon: CalendarClock, key: "nav.relatorios-validades" },
     ],
   },
   {

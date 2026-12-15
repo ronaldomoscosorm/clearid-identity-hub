@@ -59,7 +59,7 @@ const codeOf = (s: string | null | undefined) => {
  * Chaves de casamento de um site (nome completo, nome sem código e código),
  * para tolerar grant sem o sufixo "(CÓDIGO)" ou só com o código.
  */
-const siteKeys = (s: string | null | undefined): string[] =>
+export const siteKeys = (s: string | null | undefined): string[] =>
   [norm(s), baseName(s), codeOf(s)].filter((k) => k.length > 0);
 
 /** `UserSiteDTO` do Portal (`GET /api/users/{id}/sites`). */

@@ -11,6 +11,10 @@ import { dateLocale, useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import { useUserScope } from "@/lib/user-scope";
 import { useAreaSitesSync } from "@/lib/access-area-sites";
+import {
+  PRESENCE_CONFIRM_HOURS as CONFIRM_HOURS,
+  PRESENCE_WINDOW_HOURS as WINDOW_HOURS,
+} from "@/lib/evacuation-panel";
 import { PresenceGateScene } from "@/components/PresenceGateScene";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -43,10 +47,6 @@ type PresentRow = Database["public"]["Functions"]["access_presence_now"]["Return
 type GroupBy = "company" | "door";
 
 const BATCH = 1000;
-/** Acessos considerados: últimas N horas. */
-const WINDOW_HOURS = 24;
-/** Sem leitura há mais de N horas, a pessoa passa para "a confirmar". */
-const CONFIRM_HOURS = 12;
 /** Último evento recebido há mais de N minutos = dados atrasados (alerta em destaque). */
 const STALE_DATA_MINUTES = 15;
 const REFRESH_MS = 60_000;
