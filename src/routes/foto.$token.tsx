@@ -10,6 +10,8 @@ import { PoweredBy } from "@/components/PoweredBy";
 import { useApplyBranding, useBranding } from "@/lib/branding";
 import { ensureTechnicalSession } from "@/lib/tech-auth";
 import { hydrateSettings } from "@/lib/supabase-settings";
+import { cn } from "@/lib/utils";
+import { DROP_ACTIVE_CLASS, useFileDrop } from "@/lib/file-drop";
 
 export const Route = createFileRoute("/foto/$token")({
   ssr: false,
@@ -109,6 +111,11 @@ function PhotoUpdatePage() {
     setImage(f);
   };
 
+  const drop = useFileDrop({
+    disabled: cameraOn || state.kind !== "form",
+    onFiles: ([f]) => pickFile(f ?? null),
+  });
+
   async function startCamera() {
     setError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
@@ -197,7 +204,13 @@ function PhotoUpdatePage() {
         )}
 
         {(state.kind === "form" || state.kind === "sending") && (
-          <div className="space-y-4 rounded-lg border bg-card p-5">
+          <div
+            {...drop.zoneProps}
+            className={cn(
+              "space-y-4 rounded-lg border bg-card p-5",
+              drop.dragging && DROP_ACTIVE_CLASS,
+            )}
+          >
             <div>
               <p className="text-base font-medium text-foreground">Olá, {state.info.displayName}!</p>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -269,6 +282,9 @@ function PhotoUpdatePage() {
                   <Upload className="h-6 w-6" />
                   <span className="text-sm">Enviar arquivo</span>
                 </button>
+                <p className="col-span-2 hidden text-center text-xs text-muted-foreground md:block">
+                  Você também pode arrastar a imagem para cá ou colar com Ctrl+V.
+                </p>
               </div>
             )}
 

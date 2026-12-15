@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, Upload, User, X } from "lucide-react";
 import { toast } from "sonner";
 import { useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { DROP_ACTIVE_CLASS, useFileDrop } from "@/lib/file-drop";
 import { Button } from "@/components/ui/button";
 import { WebcamDialog } from "@/components/IdentityPicturePanel";
 
@@ -40,8 +42,19 @@ export function PhotoCapture({
     onChange(blob);
   };
 
+  const drop = useFileDrop({
+    accept: "image/*",
+    pasteFallback: true,
+    onFiles: ([file]) => {
+      if (file) pick(file);
+    },
+  });
+
   return (
-    <div className="flex items-start gap-4">
+    <div
+      {...drop.zoneProps}
+      className={cn("flex items-start gap-4 rounded-md", drop.dragging && DROP_ACTIVE_CLASS)}
+    >
       <div className="flex h-32 w-32 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
         {preview ? (
           <img src={preview} alt={t("photoCapture.previewAlt")} className="h-full w-full object-cover" />
@@ -52,7 +65,7 @@ export function PhotoCapture({
       <div className="flex flex-col gap-2">
         <p className="text-sm font-medium">{t("photoCapture.title")}</p>
         <p className="text-xs text-muted-foreground">
-          {value ? t("photoCapture.ready") : t("photoCapture.optional")}
+          {value ? t("photoCapture.ready") : t("photoCapture.optional")} {t("fileDrop.hintImage")}
         </p>
         <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" variant="outline" onClick={() => setWebcamOpen(true)}>

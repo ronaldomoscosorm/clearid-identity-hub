@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { useT } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
+import { DROP_ACTIVE_CLASS, useFileDrop } from "@/lib/file-drop";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -122,6 +123,12 @@ export function AttachmentField({
     onStage(f);
   };
 
+  const drop = useFileDrop({
+    accept: accept || DEFAULT_ACCEPT,
+    disabled,
+    onFiles: ([file]) => pick(file ?? null),
+  });
+
   return (
     <div className="space-y-1.5">
       <Label className="text-xs text-muted-foreground">
@@ -132,7 +139,14 @@ export function AttachmentField({
         )}
       </Label>
 
-      <div className={cn("rounded-md border p-3", error && "border-destructive")}>
+      <div
+        {...drop.zoneProps}
+        className={cn(
+          "rounded-md border p-3",
+          error && "border-destructive",
+          drop.dragging && DROP_ACTIVE_CLASS,
+        )}
+      >
         {/* Versão atual */}
         {versionsQuery.isLoading ? (
           <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -203,6 +217,7 @@ export function AttachmentField({
                 {t("attachment.history", { n: history.length })}
               </Button>
             )}
+            <span className="text-xs text-muted-foreground">{t("fileDrop.hint")}</span>
             <input
               ref={fileRef}
               type="file"

@@ -74,6 +74,14 @@ Sem uso hoje (conferir antes de apagar): `lib/scsaas-client.ts`, `integrations/s
 - `../ArgusClearID` — ArgusClearId.Api e ArgusSCSaaS (.NET, Azure DevOps)
 - `../PortalArgus` — login/SSO (ArthosMFA), CorporateData e o Portal; `PortalArgus/PortalArgus` é um repositório Git separado
 - Supabase (PostgreSQL) — o front lê e grava direto nele
+- Rotina de datas (afastamento, férias, reativação) — serviço Windows da solução "A1 - MealManagement" (.NET Framework 4.8), fora de `~/Projects`
+
+## API em produção e rotina de datas
+- Endereço da API: `https://argusclearid.portalargus.com.br`. `argusclearidapi.portalargus.com.br` não existe no DNS
+- No servidor a API fica em `C:\Arthos\ArgusRestAPI` e valida o JWT com emissor `ArgusMFA` e audiência `ArgusMFAClient`. Os `appsettings` do repositório trazem `ArthosMFA` / `ArthosMFAClient`; não alterar os do servidor, porque o login do Portal depende deles
+- A rotina lê `c:\Arthos\Config\ClearId.json`, gera o próprio JWT e chama `POST /api/identities/leave-reactivation/run`. `ApiBaseUrl`, `JwtSecret`, `JwtIssuer` e `JwtAudience` precisam bater com o `appsettings.json` da API no servidor
+- Leitura do log da rotina: "An error occurred while sending the request" é endereço ou rede; 401 é chave, emissor ou audiência; 403 é perfil ou site do token
+- Comparar chaves só por tamanho e SHA-256, sem exibir o valor
 
 ## Produção
 - `clearid.portalargus.com.br` e o Supabase são produção. O `.env` local aponta para a API e o banco reais

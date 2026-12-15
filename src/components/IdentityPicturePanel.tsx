@@ -5,6 +5,8 @@ import { SilhouetteGuide, PersonBadge, usePersonDetection } from "@/components/C
 import { toast } from "sonner";
 import { argusApi, useDefaultSiteId } from "@/lib/argus-client";
 import { useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { DROP_ACTIVE_CLASS, useFileDrop } from "@/lib/file-drop";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -143,27 +145,19 @@ export function IdentityPicturePanel({ identityId }: Props) {
     }
   };
 
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      const items = e.clipboardData?.items;
-      if (!items) return;
-      for (const item of items) {
-        if (item.kind === "file" && item.type.startsWith("image/")) {
-          const file = item.getAsFile();
-          if (file) {
-            e.preventDefault();
-            handleBlob(file);
-            return;
-          }
-        }
-      }
-    };
-    window.addEventListener("paste", onPaste);
-    return () => window.removeEventListener("paste", onPaste);
-  }, []);
+  const drop = useFileDrop({
+    accept: "image/*",
+    pasteFallback: true,
+    onFiles: ([file]) => {
+      if (file) void handleBlob(file);
+    },
+  });
 
   return (
-    <div className="flex items-start gap-4">
+    <div
+      {...drop.zoneProps}
+      className={cn("flex items-start gap-4 rounded-md", drop.dragging && DROP_ACTIVE_CLASS)}
+    >
       <div className="flex h-32 w-32 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-muted">
         {url ? (
           <img src={url} alt={t("picturePanel.imgAlt")} className="h-full w-full object-cover" />
@@ -176,7 +170,7 @@ export function IdentityPicturePanel({ identityId }: Props) {
         <p className="text-xs text-muted-foreground">
           {url ? t("picturePanel.registered") : t("picturePanel.notRegistered")}
           {" "}
-          {t("picturePanel.pasteHint")}
+          {t("fileDrop.hintImage")}
         </p>
         <div className="flex gap-2">
           <Button type="button" size="sm" variant="outline" onClick={() => setOpen(true)}>

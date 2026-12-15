@@ -34,6 +34,9 @@ import {
 } from "@/lib/branding";
 import { PoweredBy } from "@/components/PoweredBy";
 import { useT } from "@/lib/i18n";
+import { DROP_ACTIVE_CLASS, useFileDrop } from "@/lib/file-drop";
+
+const LOGO_ACCEPT = "image/png,image/jpeg,image/svg+xml,image/webp";
 
 export const Route = createFileRoute("/_authenticated/branding")({
   head: () => ({ meta: [{ title: "Identidade Visual — Argus ClearID" }] }),
@@ -98,6 +101,13 @@ function BrandingPage() {
     reader.readAsDataURL(file);
   };
 
+  const logoDrop = useFileDrop({
+    accept: LOGO_ACCEPT,
+    onFiles: ([file]) => {
+      if (file) onPickLogo(file);
+    },
+  });
+
   // Grava a configuração PRÓPRIA do usuário logado neste cliente.
   const handleSave = () => {
     saveBranding(cfg);
@@ -161,7 +171,13 @@ function BrandingPage() {
 
             <div className="space-y-2">
               <Label>{t("branding.logo.label")}</Label>
-              <div className="flex items-center gap-4">
+              <div
+                {...logoDrop.zoneProps}
+                className={cn(
+                  "flex items-center gap-4 rounded-md",
+                  logoDrop.dragging && DROP_ACTIVE_CLASS,
+                )}
+              >
                 <div className="flex h-16 w-16 items-center justify-center overflow-hidden rounded-md border bg-card">
                   {cfg.clientLogo ? (
                     <img
@@ -177,7 +193,7 @@ function BrandingPage() {
                   <input
                     ref={fileRef}
                     type="file"
-                    accept="image/png,image/jpeg,image/svg+xml,image/webp"
+                    accept={LOGO_ACCEPT}
                     className="hidden"
                     onChange={(e) => {
                       const f = e.target.files?.[0];
@@ -208,7 +224,7 @@ function BrandingPage() {
                 </div>
               </div>
               <p className="text-xs text-muted-foreground">
-                {t("branding.logo.hint")}
+                {t("branding.logo.hint")} {t("fileDrop.hintImage")}
               </p>
             </div>
           </CardContent>

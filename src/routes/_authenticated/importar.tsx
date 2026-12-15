@@ -36,6 +36,8 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { pickLang } from "@/lib/custom-fields";
 import { useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { DROP_ACTIVE_CLASS, setInputFiles, useFileDrop } from "@/lib/file-drop";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -754,13 +756,24 @@ function ImportPage() {
     },
   });
 
-  const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0] ?? null;
+  const selectFile = (f: File | null) => {
     setFile(f);
     setResult(null);
     setLastPrepared(null);
     setSelectedRows(new Set());
   };
+
+  const onPick = (e: React.ChangeEvent<HTMLInputElement>) =>
+    selectFile(e.target.files?.[0] ?? null);
+
+  const drop = useFileDrop({
+    accept: ACCEPT,
+    disabled: importMut.isPending,
+    onFiles: (files) => {
+      selectFile(files[0] ?? null);
+      setInputFiles(inputRef.current, files);
+    },
+  });
 
   // No modo mapeado, o site precisa ser resolvível: por Código/Nome (Employer)
   // ou por uma coluna mapeada diretamente para o siteId nativo.
@@ -823,7 +836,10 @@ function ImportPage() {
           <CardDescription>{t("import.file.description")}</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="space-y-2">
+          <div
+            {...drop.zoneProps}
+            className={cn("space-y-2 rounded-md", drop.dragging && DROP_ACTIVE_CLASS)}
+          >
             <Label htmlFor="file">{t("import.file.label")}</Label>
             <Input
               ref={inputRef}
@@ -833,6 +849,7 @@ function ImportPage() {
               onChange={onPick}
               disabled={importMut.isPending}
             />
+            <p className="text-xs text-muted-foreground">{t("fileDrop.hint")}</p>
             {file && (
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <FileSpreadsheet className="h-4 w-4" />

@@ -10,6 +10,8 @@ import {
   type AccessEventsImportResult,
 } from "@/lib/argus-client";
 import { useT } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import { DROP_ACTIVE_CLASS, setInputFiles, useFileDrop } from "@/lib/file-drop";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -71,6 +73,16 @@ function ImportAccessEventsPage() {
     }
   };
 
+  const drop = useFileDrop({
+    accept: IMPORT_ACCEPT,
+    multiple: true,
+    disabled: importing !== null,
+    onFiles: (files) => {
+      setImportFiles(files);
+      setInputFiles(importInputRef.current, files);
+    },
+  });
+
   return (
     <div className="space-y-6">
       <div>
@@ -82,7 +94,10 @@ function ImportAccessEventsPage() {
 
       <Card>
         <CardContent className="space-y-4 pt-6">
-          <div className="space-y-2">
+          <div
+            {...drop.zoneProps}
+            className={cn("space-y-2 rounded-md", drop.dragging && DROP_ACTIVE_CLASS)}
+          >
             <Label htmlFor="ev-import-files">{t("reportEvents.import.files")}</Label>
             <Input
               ref={importInputRef}
@@ -93,6 +108,7 @@ function ImportAccessEventsPage() {
               onChange={(e) => setImportFiles(Array.from(e.target.files ?? []))}
               disabled={importing !== null}
             />
+            <p className="text-xs text-muted-foreground">{t("fileDrop.hintMany")}</p>
             {importFiles.length > 0 && (
               <p className="flex items-center gap-2 text-sm text-muted-foreground">
                 <FileSpreadsheet className="h-4 w-4" />
