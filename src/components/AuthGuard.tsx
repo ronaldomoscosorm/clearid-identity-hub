@@ -1,14 +1,18 @@
 import { audit } from "@/lib/audit";
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Loader2 } from "lucide-react";
-import { AuthCheckError, useCurrentUser } from "@/lib/current-user";
-import { redirectToPortalLogin } from "@/lib/portal-auth";
+import { useQueryClient } from "@tanstack/react-query";
+import { AuthCheckError, SessionExpiredError, useCurrentUser } from "@/lib/current-user";
+import { ARGUS_UNAUTHORIZED_EVENT } from "@/lib/argus-client";
+import { getPortalArgusLoginUrl, redirectToPortalLogin } from "@/lib/portal-auth";
 import { useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { AccessDenied } from "@/components/AccessDenied";
 
 /** Intervalo entre novas tentativas automáticas enquanto a API não responde. */
 const RETRY_INTERVAL_MS = 10_000;
+/** Intervalo mínimo entre reconferências da sessão disparadas por respostas 401. */
+const UNAUTHORIZED_RECHECK_MS = 5_000;
 
 // Código do app no Portal Argus (Applications.Code). O JWT emitido pelo
 // ArthosMFA inclui esse código na claim "apps" quando o usuário tem grant.
@@ -43,11 +47,54 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   // Falhas transitórias consecutivas (timeout/rede/5xx) desde o último sucesso.
   const [failures, setFailures] = useState(0);
   const lastFailure = useRef<{ kind: string; status?: number; elapsedMs: number } | null>(null);
+  const qc = useQueryClient();
+  const sessionExpired = isError && error instanceof SessionExpiredError;
+  const lastRecheck = useRef(0);
+  const wasExpired = useRef(false);
+
+  // A API respondeu 401 a uma chamada de dados: reconfere a sessão. Se ela acabou, a
+  // consulta vira SessionExpiredError e a faixa aparece, sem sair da tela.
+  useEffect(() => {
+    if (sessionExpired) return;
+    const onUnauthorized = () => {
+      if (Date.now() - lastRecheck.current < UNAUTHORIZED_RECHECK_MS) return;
+      lastRecheck.current = Date.now();
+      void refetch();
+    };
+    window.addEventListener(ARGUS_UNAUTHORIZED_EVENT, onUnauthorized);
+    return () => window.removeEventListener(ARGUS_UNAUTHORIZED_EVENT, onUnauthorized);
+  }, [sessionExpired, refetch]);
+
+  // Sessão expirada: ao voltar para a aba (depois de entrar de novo no Portal), reconfere.
+  useEffect(() => {
+    if (!sessionExpired) return;
+    const recheck = () => {
+      if (document.visibilityState === "visible") void refetch();
+    };
+    window.addEventListener("focus", recheck);
+    document.addEventListener("visibilitychange", recheck);
+    return () => {
+      window.removeEventListener("focus", recheck);
+      document.removeEventListener("visibilitychange", recheck);
+    };
+  }, [sessionExpired, refetch]);
+
+  // Sessão recuperada: refaz só as consultas que tinham falhado, sem mexer nas demais
+  // (o que está sendo editado na tela continua como está).
+  useEffect(() => {
+    if (sessionExpired) {
+      wasExpired.current = true;
+      return;
+    }
+    if (!isSuccess || !wasExpired.current) return;
+    wasExpired.current = false;
+    void qc.refetchQueries({ predicate: (q) => q.state.status === "error" });
+  }, [sessionExpired, isSuccess, qc]);
 
   // Falha transitória: NÃO redireciona. Registra, agenda nova tentativa e, quando a API
   // volta, grava na auditoria que a sessão foi mantida (evidência para as "quedas").
   useEffect(() => {
-    if (!isError) return;
+    if (!isError || error instanceof SessionExpiredError) return;
     const e = error instanceof AuthCheckError ? error : null;
     lastFailure.current = { kind: e?.kind ?? "unknown", status: e?.status, elapsedMs: e?.elapsedMs ?? 0 };
     setFailures((n) => n + 1);
@@ -107,19 +154,19 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
   }, [isSuccess, data, bypassAccessScope]);
 
   if (redirecting) return <AuthSplash label="Redirecionando ao login…" />;
+  // Já havia um usuário confirmado nesta aba (falha numa REverificação): mantém o app
+  // na tela, com uma faixa de aviso. Só a primeira verificação (sem usuário em cache)
+  // bloqueia a tela.
+  let banner: React.ReactNode = null;
   if (isError && !bypassAccessScope) {
-    // Já havia um usuário confirmado nesta aba (falha numa REverificação): mantém o app
-    // na tela, com uma faixa de aviso. Só a primeira verificação (sem usuário em cache)
-    // bloqueia a tela.
-    if (data && data.username) {
-      return (
-        <>
-          <AuthBanner failures={failures} fetching={isFetching} error={error} onRetry={() => void refetch()} />
-          {children}
-        </>
-      );
+    if (!data || !data.username) {
+      return <AuthUnavailable failures={failures} fetching={isFetching} error={error} onRetry={() => void refetch()} />;
     }
-    return <AuthUnavailable failures={failures} fetching={isFetching} error={error} onRetry={() => void refetch()} />;
+    banner = sessionExpired ? (
+      <SessionExpiredBanner fetching={isFetching} onRecheck={() => void refetch()} />
+    ) : (
+      <AuthBanner failures={failures} fetching={isFetching} error={error} onRetry={() => void refetch()} />
+    );
   }
 
   // Autenticado mas SEM grant para o app "clearid" → tela de acesso negado.
@@ -135,7 +182,14 @@ export function AuthGuard({ children }: { children: React.ReactNode }) {
     }
   }
 
-  return <>{children}</>;
+  // A faixa ocupa sempre a mesma posição (nula quando não há aviso): se a estrutura
+  // mudasse, o React remontaria a tela inteira e o que foi digitado se perderia.
+  return (
+    <>
+      {banner}
+      {children}
+    </>
+  );
 }
 
 function describeAuthError(error: unknown, t: (k: string, v?: Record<string, string | number>) => string): string {
@@ -156,6 +210,44 @@ function AuthBanner({
       <span>{fetching ? t("authGuard.checking") : t("authGuard.retrying", { seconds: RETRY_INTERVAL_MS / 1000, attempts: failures })}</span>
       <Button variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={onRetry} disabled={fetching}>
         {t("authGuard.retryNow")}
+      </Button>
+    </div>
+  );
+}
+
+/** Sessão do Portal expirada: a tela fica como está e o usuário entra de novo em outra aba. */
+function SessionExpiredBanner({
+  fetching,
+  onRecheck,
+}: {
+  fetching: boolean;
+  onRecheck: () => void;
+}) {
+  const { t } = useT();
+  return (
+    <div
+      role="alert"
+      // md:pl-64: o menu lateral é fixo e cobriria o começo do texto.
+      className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-[var(--rm-inactive-ink)]/30 bg-[var(--rm-inactive-ink)]/10 px-4 py-1.5 text-xs text-[var(--rm-inactive-ink)] md:pl-64"
+    >
+      <AlertTriangle className="h-3.5 w-3.5" />
+      <span>{t("authGuard.sessionExpired")}</span>
+      <Button
+        variant="outline"
+        size="sm"
+        className="h-6 px-2 text-xs"
+        onClick={() => window.open(getPortalArgusLoginUrl(), "_blank", "noopener")}
+      >
+        {t("authGuard.signInAgain")}
+      </Button>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="h-6 px-2 text-xs"
+        onClick={onRecheck}
+        disabled={fetching}
+      >
+        {fetching ? t("authGuard.checking") : t("authGuard.alreadySignedIn")}
       </Button>
     </div>
   );

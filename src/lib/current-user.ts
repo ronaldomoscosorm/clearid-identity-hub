@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { getConfig } from "./argus-env";
 import { redirectToPortalLogin } from "./portal-auth";
 
@@ -51,6 +51,16 @@ export class AuthCheckError extends Error {
     this.elapsedMs = elapsedMs;
   }
 }
+
+/** A sessão do Portal que estava ativa nesta aba expirou (o backend não reconhece mais o usuário). */
+export class SessionExpiredError extends Error {
+  constructor() {
+    super("Sessão expirada");
+    this.name = "SessionExpiredError";
+  }
+}
+
+const AUTH_ME_KEY = ["auth", "me"] as const;
 
 /** Timeout da verificação de sessão. Cobre a subida a frio da API sem derrubar o usuário. */
 const AUTH_CHECK_TIMEOUT_MS = 20_000;
@@ -115,9 +125,17 @@ async function fetchCurrentUser(): Promise<CurrentUser | null> {
  * Cache de 5 min — o perfil raramente muda dentro de uma sessão.
  */
 export function useCurrentUser() {
+  const qc = useQueryClient();
   return useQuery({
-    queryKey: ["auth", "me"],
-    queryFn: fetchCurrentUser,
+    queryKey: AUTH_ME_KEY,
+    // Sessão que já estava confirmada nesta aba e deixou de valer: vira erro, para o
+    // React Query manter o usuário em cache e a tela continuar montada (faixa de aviso).
+    queryFn: async () => {
+      const user = await fetchCurrentUser();
+      const previous = qc.getQueryData<CurrentUser | null>(AUTH_ME_KEY);
+      if (previous?.username && !user?.username) throw new SessionExpiredError();
+      return user;
+    },
     staleTime: 5 * 60_000,
     // Falha transitória: até 2 novas tentativas (1,5 s e 3 s) antes de avisar o usuário.
     retry: (count, err) => count < 2 && err instanceof AuthCheckError,

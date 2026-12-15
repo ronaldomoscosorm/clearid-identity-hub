@@ -15,6 +15,10 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "authGuard.checking": "Verificando…",
     "authGuard.retryNow": "Tentar agora",
     "authGuard.goLogin": "Ir para o login",
+    "authGuard.sessionExpired":
+      "Sua sessão expirou. Entre de novo no Portal para continuar; o que está nesta tela foi mantido.",
+    "authGuard.signInAgain": "Entrar novamente",
+    "authGuard.alreadySignedIn": "Já entrei",
     "identityForm.dateToday": "Hoje",
     "identityForm.datePlus6m": "+6 meses",
     "identityForm.datePlus1y": "+1 ano",
@@ -857,6 +861,10 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "authGuard.checking": "Checking…",
     "authGuard.retryNow": "Retry now",
     "authGuard.goLogin": "Go to login",
+    "authGuard.sessionExpired":
+      "Your session has expired. Sign in to the Portal again to continue; what is on this screen was kept.",
+    "authGuard.signInAgain": "Sign in again",
+    "authGuard.alreadySignedIn": "I have signed in",
     "identityForm.dateToday": "Today",
     "identityForm.datePlus6m": "+6 months",
     "identityForm.datePlus1y": "+1 year",
@@ -1693,6 +1701,10 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "authGuard.checking": "Verificando…",
     "authGuard.retryNow": "Intentar ahora",
     "authGuard.goLogin": "Ir al inicio de sesión",
+    "authGuard.sessionExpired":
+      "Su sesión expiró. Vuelva a entrar en el Portal para continuar; lo que está en esta pantalla se mantuvo.",
+    "authGuard.signInAgain": "Entrar de nuevo",
+    "authGuard.alreadySignedIn": "Ya entré",
     "identityForm.dateToday": "Hoy",
     "identityForm.datePlus6m": "+6 meses",
     "identityForm.datePlus1y": "+1 año",

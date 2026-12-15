@@ -405,6 +405,16 @@ export class ArgusApiError extends Error {
   }
 }
 
+/** Evento de janela disparado quando a API responde 401: o AuthGuard reconfere a sessão. */
+export const ARGUS_UNAUTHORIZED_EVENT = "argus:unauthorized";
+
+function watchAuth(res: Response): Response {
+  if (res.status === 401 && typeof window !== "undefined") {
+    window.dispatchEvent(new Event(ARGUS_UNAUTHORIZED_EVENT));
+  }
+  return res;
+}
+
 export /**
  * Authorization com a MESMA precedência do argusFetch: apiKey legado da config,
  * senão o SSO token do localStorage. Usado pelos uploads (multipart) e demais
@@ -499,7 +509,7 @@ async function argusFetch<T = unknown>(
     }
     // credentials: "include" garante que o cookie SSO rmtecho_token (HttpOnly, domínio .rmtecho.com.br)
     // viaje até o backend Argus. O `init` do chamador pode sobrescrever se necessário.
-    response = await fetch(url, { credentials: "include", ...init, headers });
+    response = watchAuth(await fetch(url, { credentials: "include", ...init, headers }));
   } catch (e) {
     throw new ArgusApiError({
       status: 0,
@@ -1420,7 +1430,7 @@ async function reportFetchJson(path: string, init: RequestInit): Promise<unknown
     headers.set("X-System-Object-Id", sys);
     url += (url.includes("?") ? "&" : "?") + "systemObjectId=" + encodeURIComponent(sys);
   }
-  const res = await fetch(url, { ...init, credentials: "include", headers });
+  const res = watchAuth(await fetch(url, { ...init, credentials: "include", headers }));
   const body = await res.json().catch(() => null);
   if (!res.ok) {
     const message =
@@ -1444,7 +1454,7 @@ async function reportFetchBlob(path: string): Promise<Blob> {
     headers.set("X-System-Object-Id", sys);
     url += (url.includes("?") ? "&" : "?") + "systemObjectId=" + encodeURIComponent(sys);
   }
-  const res = await fetch(url, { credentials: "include", headers });
+  const res = watchAuth(await fetch(url, { credentials: "include", headers }));
   if (!res.ok) {
     const body = await res.json().catch(() => null);
     const message =
@@ -2396,7 +2406,7 @@ export const argusApi = {
       headers.set("X-System-Object-Id", sys);
       url += (url.includes("?") ? "&" : "?") + "systemObjectId=" + encodeURIComponent(sys);
     }
-    const res = await fetch(url, { credentials: "include", headers });
+    const res = watchAuth(await fetch(url, { credentials: "include", headers }));
     if (res.status === 404) return null;
     if (!res.ok) throw new ArgusApiError({ status: res.status, message: res.statusText });
     return await res.blob();
@@ -2418,7 +2428,9 @@ export const argusApi = {
       headers.set("X-System-Object-Id", sys);
       url += (url.includes("?") ? "&" : "?") + "systemObjectId=" + encodeURIComponent(sys);
     }
-    const res = await fetch(url, { method: "POST", credentials: "include", headers, body: form });
+    const res = watchAuth(
+      await fetch(url, { method: "POST", credentials: "include", headers, body: form }),
+    );
     if (!res.ok) {
       const text = await res.text().catch(() => "");
       throw new ArgusApiError({ status: res.status, message: text || res.statusText });
@@ -2452,7 +2464,9 @@ export const argusApi = {
       headers.set("X-System-Object-Id", sys);
       url += (url.includes("?") ? "&" : "?") + "systemObjectId=" + encodeURIComponent(sys);
     }
-    const res = await fetch(url, { method: "POST", credentials: "include", headers, body: form });
+    const res = watchAuth(
+      await fetch(url, { method: "POST", credentials: "include", headers, body: form }),
+    );
     const body = await res.json().catch(() => null);
     if (!res.ok) {
       const message =
@@ -2483,7 +2497,9 @@ export const argusApi = {
     const headers = new Headers();
     applyAuthHeader(headers, cfg);
     headers.set("X-ClearId-Environment", getActiveProfile());
-    const res = await fetch(url, { method: "POST", credentials: "include", headers, body: form });
+    const res = watchAuth(
+      await fetch(url, { method: "POST", credentials: "include", headers, body: form }),
+    );
     const body = await res.json().catch(() => null);
     if (!res.ok) {
       const message =
@@ -2537,7 +2553,9 @@ export const argusApi = {
       headers.set("X-System-Object-Id", sys);
       url += "&systemObjectId=" + encodeURIComponent(sys);
     }
-    const res = await fetch(url, { method: "POST", credentials: "include", headers, body: form });
+    const res = watchAuth(
+      await fetch(url, { method: "POST", credentials: "include", headers, body: form }),
+    );
     const body = await res.json().catch(() => null);
     if (!res.ok) {
       const message =
@@ -2561,7 +2579,7 @@ export const argusApi = {
     const headers = new Headers();
     applyAuthHeader(headers, cfg);
     headers.set("X-ClearId-Environment", environment ?? getActiveProfile());
-    const res = await fetch(url, { method: "GET", credentials: "include", headers });
+    const res = watchAuth(await fetch(url, { method: "GET", credentials: "include", headers }));
     const body = await res.json().catch(() => null);
     if (!res.ok) {
       const message =
