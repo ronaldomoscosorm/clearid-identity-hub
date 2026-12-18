@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AlertTriangle, Check, ChevronLeft, ChevronRight, Search, Wand2 } from "lucide-react";
 import { toast } from "sonner";
+import { doorCode, sitesByCode } from "@/lib/access-readers";
 import { argusApi, useActiveProfile } from "@/lib/argus-client";
 import { audit } from "@/lib/audit";
 import { supabase } from "@/integrations/supabase/client";
@@ -89,19 +90,6 @@ const asDirection = (v: string | null | undefined): Direction | null =>
   v === "entry" || v === "exit" || v === "ignore" ? v : null;
 
 const keyOf = (door: string, side: string) => `${door}\u0000${side}`;
-
-/** Só letras e números, em minúsculas, para "ALP-1" e "ALP1" casarem. */
-const alnum = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
-/** Código no fim do nome do site: "LA-BR-Alphaville (ALP-1)" → "alp1". */
-const siteCode = (name: string) => {
-  const m = name.match(/\(([^)]+)\)\s*$/);
-  return m ? alnum(m[1]) : "";
-};
-/** Código no início do nome da porta: "ALP1-PT Vidro", "FMA1 - Cancela" → "alp1", "fma1". */
-const doorCode = (door: string) => {
-  const m = door.match(/^\s*([A-Za-z]{2,}-?\d+)\b/);
-  return m ? alnum(m[1]) : "";
-};
 
 /**
  * Sugestão pelo uso: leitora de perímetro é a primeira (entrada) ou a última (saída)
@@ -238,11 +226,7 @@ function ReadersPage() {
   );
 
   const allRows = useMemo((): ReaderRow[] => {
-    const siteByCode = new Map<string, string>();
-    for (const st of knownSites) {
-      const code = siteCode(st.name);
-      if (code && !siteByCode.has(code)) siteByCode.set(code, st.name);
-    }
+    const siteByCode = sitesByCode(knownSites);
     const catalog = new Map((catalogQuery.data ?? []).map((c) => [keyOf(c.door, c.side), c]));
     const usage = new Map((usageQuery.data ?? []).map((u) => [keyOf(u.door, u.side), u]));
     return (readersQuery.data ?? []).map((r) => {

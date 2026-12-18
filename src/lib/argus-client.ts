@@ -1949,6 +1949,19 @@ export const argusApi = {
     return items.filter((i) => (i.email ?? "").trim().toLowerCase() === e.toLowerCase());
   },
 
+  /** Identidades com o documento informado (busca exata pelo externalId, em todos os sites). */
+  findIdentitiesByExternalId: async (externalId: string): Promise<ClearIdIdentity[]> => {
+    const doc = (externalId ?? "").trim();
+    if (!doc) return [];
+    const q = new URLSearchParams({ externalId: doc, identityType: "Any", take: "10" });
+    const data = await unwrap<{ identities?: ClearIdIdentity[] | null } | null>(
+      argusFetch(`/api/identities?${q.toString()}`, {}, { allSites: true }),
+    );
+    return (data?.identities ?? []).filter(
+      (i) => getClearIdExternalId(i).trim().toLowerCase() === doc.toLowerCase(),
+    );
+  },
+
   /** Regras (teams) vinculadas a uma identidade. */
   getIdentityTeams: async (
     id: string,

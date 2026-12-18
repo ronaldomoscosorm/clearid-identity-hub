@@ -1241,7 +1241,9 @@ export type Database = {
           visitor_identity_id: string | null
           worker_type: string | null
         }
-      worker_type_defaults: {
+        Relationships: []
+      }
+      access_manual_worker_types: {
         Row: {
           id: string | null
           name: string | null
@@ -1249,6 +1251,12 @@ export type Database = {
         }
         Relationships: []
       }
+      worker_type_defaults: {
+        Row: {
+          id: string | null
+          name: string | null
+          profile: string | null
+        }
         Relationships: []
       }
     }
@@ -1278,6 +1286,25 @@ export type Database = {
       access_events_purge: {
         Args: { retain_days?: number }
         Returns: number
+      }
+      access_manual_register: {
+        Args: {
+          p_door: string
+          p_external_id: string
+          p_first_name: string
+          p_identity_id: string
+          p_last_name: string
+          p_profile: string
+          p_registered_by: string
+          p_side: string
+          p_site_id: string
+          p_site_name: string
+          p_time_zone?: string
+        }
+        Returns: {
+          event_id: number
+          registered_at: string
+        }[]
       }
       access_readers_usage: {
         Args: {

@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AuthenticatedAcessoManualRouteImport } from './routes/_authenticated/acesso-manual'
 import { Route as AuthenticatedApelidosRouteImport } from './routes/_authenticated/apelidos'
 import { Route as AuthenticatedAuditoriaRouteImport } from './routes/_authenticated/auditoria'
 import { Route as AuthenticatedBrandingRouteImport } from './routes/_authenticated/branding'
@@ -60,6 +61,12 @@ const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedAcessoManualRoute =
+  AuthenticatedAcessoManualRouteImport.update({
+    id: '/acesso-manual',
+    path: '/acesso-manual',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedApelidosRoute = AuthenticatedApelidosRouteImport.update({
   id: '/apelidos',
   path: '/apelidos',
@@ -284,6 +291,7 @@ const AuthenticatedVisitasNovaRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/acesso-manual': typeof AuthenticatedAcessoManualRoute
   '/apelidos': typeof AuthenticatedApelidosRoute
   '/auditoria': typeof AuthenticatedAuditoriaRoute
   '/branding': typeof AuthenticatedBrandingRoute
@@ -326,6 +334,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/acesso-manual': typeof AuthenticatedAcessoManualRoute
   '/apelidos': typeof AuthenticatedApelidosRoute
   '/auditoria': typeof AuthenticatedAuditoriaRoute
   '/branding': typeof AuthenticatedBrandingRoute
@@ -368,6 +377,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/_authenticated/acesso-manual': typeof AuthenticatedAcessoManualRoute
   '/_authenticated/apelidos': typeof AuthenticatedApelidosRoute
   '/_authenticated/auditoria': typeof AuthenticatedAuditoriaRoute
   '/_authenticated/branding': typeof AuthenticatedBrandingRoute
@@ -412,6 +422,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/acesso-manual'
     | '/apelidos'
     | '/auditoria'
     | '/branding'
@@ -454,6 +465,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/acesso-manual'
     | '/apelidos'
     | '/auditoria'
     | '/branding'
@@ -495,6 +507,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/_authenticated/acesso-manual'
     | '/_authenticated/apelidos'
     | '/_authenticated/auditoria'
     | '/_authenticated/branding'
@@ -558,6 +571,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/acesso-manual': {
+      id: '/_authenticated/acesso-manual'
+      path: '/acesso-manual'
+      fullPath: '/acesso-manual'
+      preLoaderRoute: typeof AuthenticatedAcessoManualRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/apelidos': {
       id: '/_authenticated/apelidos'
@@ -871,6 +891,7 @@ const AuthenticatedIdentitiesRouteWithChildren =
   )
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAcessoManualRoute: typeof AuthenticatedAcessoManualRoute
   AuthenticatedApelidosRoute: typeof AuthenticatedApelidosRoute
   AuthenticatedAuditoriaRoute: typeof AuthenticatedAuditoriaRoute
   AuthenticatedBrandingRoute: typeof AuthenticatedBrandingRoute
@@ -905,6 +926,7 @@ interface AuthenticatedRouteRouteChildren {
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAcessoManualRoute: AuthenticatedAcessoManualRoute,
   AuthenticatedApelidosRoute: AuthenticatedApelidosRoute,
   AuthenticatedAuditoriaRoute: AuthenticatedAuditoriaRoute,
   AuthenticatedBrandingRoute: AuthenticatedBrandingRoute,
