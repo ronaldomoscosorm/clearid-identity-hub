@@ -547,8 +547,10 @@ export function VisitForm({
       const identityIds: (string | null)[] = [];
       const builtVisitors = await Promise.all(
         rows.map(async (v, idx) => {
-          // Visitante já existente mantém a identidade vinculada.
-          let identityId: string | null = v.identityId ?? null;
+          // Visitante já existente mantém a identidade vinculada; quem vem do cadastro entra
+          // com a identidade dele, que é onde está a foto.
+          let identityId: string | null =
+            v.identityId ?? (v.visitorId ? null : v.registeredIdentityId) ?? null;
           if (v.photo) {
             try {
               identityId = await resolveVisitorIdentity(v);
