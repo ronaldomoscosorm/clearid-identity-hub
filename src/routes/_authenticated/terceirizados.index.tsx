@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw, Search } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import { argusApi, useDefaultSiteId, useActiveProfile } from "@/lib/argus-client";
 import { supabase } from "@/integrations/supabase/client";
 import { useT } from "@/lib/i18n";
@@ -12,7 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SearchIcon, Searching } from "@/components/Searching";
 import {
   Table,
   TableBody,
@@ -269,7 +269,7 @@ function TerceirizadosPage() {
               <RefreshCw className={query.isFetching ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
             </Button>
             <Button type="submit" disabled={query.isFetching}>
-              <Search className="mr-1 h-4 w-4" /> {t("common.search")}
+              <SearchIcon busy={query.isFetching} className="mr-1" /> {t("common.search")}
             </Button>
           </div>
         </form>
@@ -294,15 +294,11 @@ function TerceirizadosPage() {
                 </TableCell>
               </TableRow>
             ) : query.isLoading || query.isFetching ? (
-              Array.from({ length: 5 }).map((_, i) => (
-                <TableRow key={i}>
-                  {Array.from({ length: totalCols }).map((__, j) => (
-                    <TableCell key={j}>
-                      <Skeleton className="h-4 w-full" />
-                    </TableCell>
-                  ))}
-                </TableRow>
-              ))
+              <TableRow>
+                <TableCell colSpan={totalCols}>
+                  <Searching />
+                </TableCell>
+              </TableRow>
             ) : query.isError ? (
               <TableRow>
                 <TableCell colSpan={totalCols} className="py-10 text-center text-sm text-destructive">

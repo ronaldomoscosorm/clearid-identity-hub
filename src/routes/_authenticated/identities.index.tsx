@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { mirrorIdentities } from "@/lib/supabase-mirror";
-import { Plus, RefreshCw, Search, MoreHorizontal, Eye, Camera, Users, UserCheck, UserX, ArrowRight, Paperclip, ExternalLink } from "lucide-react";
+import { Plus, RefreshCw, MoreHorizontal, Eye, Camera, Users, UserCheck, UserX, ArrowRight, Paperclip, ExternalLink } from "lucide-react";
 import { argusApi, useDefaultSiteId, useActiveProfile, type ClearIdIdentity } from "@/lib/argus-client";
 import { corporateData } from "@/lib/corporatedata-client";
 import { useCurrentAttachments, signedUrlFor } from "@/lib/attachments";
@@ -22,7 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SearchIcon, Searching } from "@/components/Searching";
 import { IdentityThumb } from "@/components/IdentityThumb";
 import { IdentityPictureDialog } from "@/components/IdentityPictureDialog";
 import {
@@ -411,7 +411,7 @@ function IdentitiesList() {
             <RefreshCw className={query.isFetching ? "h-4 w-4 animate-spin" : "h-4 w-4"} />
           </Button>
           <Button type="submit" disabled={query.isFetching} className="rounded-full font-semibold text-white hover:brightness-105" style={{ background: "var(--rm-brand)" }}>
-            <Search className="mr-1 h-4 w-4" /> {t("common.search")}
+            <SearchIcon busy={query.isFetching || typeFilterLoading} className="mr-1" /> {t("common.search")}
           </Button>
         </div>
       </form>
@@ -431,13 +431,7 @@ function IdentitiesList() {
               {t("identities.emptyPrompt.after")}
             </EmptyState>
           ) : query.isLoading || query.isFetching || typeFilterLoading ? (
-            <div className="divide-y divide-[var(--rm-line-soft)]">
-              {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="flex items-center gap-3 px-4 py-3">
-                  <Skeleton className="h-4 w-4 rounded-full" /><Skeleton className="h-9 w-9 rounded-lg" /><Skeleton className="h-4 flex-1" />
-                </div>
-              ))}
-            </div>
+            <Searching className="py-16" />
           ) : query.isError ? (
             <EmptyState tone="error">{(query.error as Error).message}</EmptyState>
           ) : !items.length ? (

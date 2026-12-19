@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
 import { matchesSearch } from "@/lib/text-search";
+import { Searching } from "@/components/Searching";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -72,7 +73,7 @@ export function CheckList({
       </div>
       <ScrollArea className="h-40 rounded-md border p-2">
         {loading ? (
-          <p className="p-2 text-xs text-muted-foreground">…</p>
+          <Searching className="text-xs" />
         ) : (
           <div className="space-y-1.5">
             {!search && (

@@ -1111,7 +1111,7 @@ export interface VisitVisitor {
   email?: string | null;
   identityId?: string | null;
   registrationCode?: string | null;
-  /** Expected | CheckedIn | CheckedOut | ... */
+  /** Active (dentro) | Inactive (ainda não chegou ou já saiu). */
   visitorState?: string | null;
   checkinTimestampUtc?: string | null;
   checkoutTimestampUtc?: string | null;
@@ -1463,6 +1463,47 @@ async function reportFetchBlob(path: string): Promise<Blob> {
     throw new ArgusApiError({ status: res.status, message, raw: body });
   }
   return await res.blob();
+}
+
+export interface AccessPeriod {
+  startUtc: string;
+  endUtc: string;
+}
+
+/** Datas do ClearID são UTC e podem vir sem o sufixo de fuso. */
+function utcMillis(value: unknown): number | null {
+  if (typeof value !== "string" || !value) return null;
+  const ms = Date.parse(/(Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : `${value}Z`);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/** PUT completo da identidade atual, trocando só os campos de systemData informados. */
+function putIdentitySystemData(
+  current: ClearIdIdentity,
+  patch: Record<string, unknown>,
+): Promise<ClearIdIdentity> {
+  const payload = normalizeUpdateIdentityPayload(
+    {
+      ...clearIdToFormValues(current),
+      identityType: current.identityType ?? "Employee",
+      eTag: current.eTag,
+      description: current.description ?? undefined,
+      countryCode: current.countryCode ?? undefined,
+      culture: current.culture ?? undefined,
+      middleName: current.middleName ?? undefined,
+      displayName: current.displayName ?? undefined,
+      privateData: current.privateData ?? undefined,
+      companyData: current.companyData ?? undefined,
+      systemData: { ...(current.systemData ?? {}), ...patch },
+    },
+    { requireWorkerType: false },
+  );
+  return unwrap<ClearIdIdentity>(
+    argusFetch(`/api/identities/${encodeURIComponent(current.identityId)}`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  );
 }
 
 export const argusApi = {
@@ -2163,28 +2204,44 @@ export const argusApi = {
    */
   setAccessExpiration: async (id: string, expirationUtc: string | null) => {
     const current = await argusApi.getIdentity(id);
-    const payload = normalizeUpdateIdentityPayload(
-      {
-        ...clearIdToFormValues(current),
-        identityType: current.identityType ?? "Employee",
-        eTag: current.eTag,
-        description: current.description ?? undefined,
-        countryCode: current.countryCode ?? undefined,
-        culture: current.culture ?? undefined,
-        middleName: current.middleName ?? undefined,
-        displayName: current.displayName ?? undefined,
-        privateData: current.privateData ?? undefined,
-        companyData: current.companyData ?? undefined,
-        systemData: { ...(current.systemData ?? {}), expirationDateUtc: expirationUtc },
-      },
-      { requireWorkerType: false },
-    );
-    return unwrap<ClearIdIdentity>(
-      argusFetch(`/api/identities/${encodeURIComponent(id)}`, {
-        method: "PUT",
-        body: JSON.stringify(payload),
-      }),
-    );
+    return putIdentitySystemData(current, { expirationDateUtc: expirationUtc });
+  },
+
+  /**
+   * Leva o período da visita para a validade da identidade do visitante, que é
+   * o que o Security Center recebe no titular. Só altera identidades do tipo
+   * Visitor: um funcionário reaproveitado pelo e-mail perderia o acesso normal
+   * ao fim da visita. Período vigente de outra visita é ampliado, não trocado;
+   * `previous` é o período anterior da visita em edição, que pode ser trocado.
+   * Devolve true quando a identidade foi alterada.
+   */
+  setVisitorAccessPeriod: async (
+    id: string,
+    period: AccessPeriod,
+    previous?: AccessPeriod,
+  ): Promise<boolean> => {
+    const current = await argusApi.getIdentity(id);
+    if ((current.identityType ?? "").toLowerCase() !== "visitor") return false;
+
+    const from = utcMillis(current.systemData?.activationDateUtc);
+    const to = utcMillis(current.systemData?.expirationDateUtc);
+    let start = Date.parse(period.startUtc);
+    let end = Date.parse(period.endUtc);
+    const isPrevious =
+      previous !== undefined &&
+      from === Date.parse(previous.startUtc) &&
+      to === Date.parse(previous.endUtc);
+    if (to !== null && to > Date.now() && !isPrevious) {
+      start = Math.min(start, from ?? start);
+      end = Math.max(end, to);
+    }
+    if (from === start && to === end) return false;
+
+    await putIdentitySystemData(current, {
+      activationDateUtc: new Date(start).toISOString(),
+      expirationDateUtc: new Date(end).toISOString(),
+    });
+    return true;
   },
 
   /**

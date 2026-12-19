@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { SearchIcon, Searching } from "@/components/Searching";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
@@ -321,7 +322,7 @@ function ManualAccessPage() {
                   </div>
                 </div>
                 <Button type="submit" disabled={searchQuery.isFetching}>
-                  <Search className="mr-2 h-4 w-4" />
+                  <SearchIcon busy={searchQuery.isFetching} className="mr-2" />
                   {t("common.search")}
                 </Button>
               </form>
@@ -333,7 +334,7 @@ function ManualAccessPage() {
               )}
 
               {!applied ? null : searchQuery.isFetching ? (
-                <Skeleton className="h-16 w-full" />
+                <Searching />
               ) : searchQuery.isError ? (
                 <p className="text-sm text-destructive">{(searchQuery.error as Error).message}</p>
               ) : result ? (
@@ -435,7 +436,7 @@ function ManualAccessPage() {
           </CardHeader>
           <CardContent>
             {todayQuery.isLoading ? (
-              <Skeleton className="h-16 w-full" />
+              <Searching />
             ) : todayQuery.isError ? (
               <p className="text-sm text-destructive">{(todayQuery.error as Error).message}</p>
             ) : (todayQuery.data?.length ?? 0) === 0 ? (

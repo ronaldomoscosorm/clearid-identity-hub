@@ -13,6 +13,7 @@ import {
 import { toast } from "sonner";
 import { argusApi, type ClearIdTeamMember } from "@/lib/argus-client";
 import { dateLocale, useT } from "@/lib/i18n";
+import { Searching } from "@/components/Searching";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -364,9 +365,7 @@ export function TeamsDialog({
         </DialogHeader>
 
         {loading ? (
-          <div className="flex items-center justify-center gap-2 py-16 text-muted-foreground">
-            <Loader2 className="h-5 w-5 animate-spin" /> {t("common.loading")}
-          </div>
+          <Searching className="py-16" />
         ) : (
           <div className="grid items-stretch gap-3 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
             <ListColumn

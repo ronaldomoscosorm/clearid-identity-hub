@@ -1,10 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Search, Download, Loader2, ScrollText, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Search, Download, ScrollText, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { argusApi, useActiveProfile, type AuditEntry, type AuditSearchParams } from "@/lib/argus-client";
 import { dateLocale, useT } from "@/lib/i18n";
 import { DatePickerField } from "@/components/DatePickerField";
+import { SearchIcon, Searching } from "@/components/Searching";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -192,7 +193,7 @@ function AuditoriaPage() {
           <div className="flex items-end justify-end gap-2 md:col-span-3 lg:col-span-4">
             <Button variant="outline" onClick={clear}><X className="mr-1 h-4 w-4" /> {t("audit.filter.clear")}</Button>
             <Button onClick={apply}>
-              {query.isFetching ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Search className="mr-1 h-4 w-4" />}
+              <SearchIcon busy={query.isFetching} className="mr-1" />
               {t("audit.filter.apply")}
             </Button>
           </div>
@@ -218,9 +219,7 @@ function AuditoriaPage() {
               {(query.error as Error).message}
             </div>
           ) : query.isLoading ? (
-            <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
-              <Loader2 className="h-4 w-4 animate-spin" /> {t("common.loading")}
-            </div>
+            <Searching />
           ) : items.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">{t("audit.empty")}</p>
           ) : (

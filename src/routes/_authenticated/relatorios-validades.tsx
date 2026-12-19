@@ -1,14 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import {
-  AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
-  FileSpreadsheet,
-  Loader2,
-  Search,
-} from "lucide-react";
+import { AlertTriangle, ChevronLeft, ChevronRight, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
 import { argusApi, useActiveProfile, useDefaultSiteId } from "@/lib/argus-client";
@@ -27,6 +20,7 @@ import {
 import { dateLocale, useT } from "@/lib/i18n";
 import { useUserScope } from "@/lib/user-scope";
 import { CheckList } from "@/components/CheckList";
+import { SearchIcon } from "@/components/Searching";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -343,11 +337,7 @@ function ExpiringValiditiesPage() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={search} disabled={!daysValid || loading}>
-              {loading ? (
-                <Loader2 className="mr-1 h-4 w-4 animate-spin" />
-              ) : (
-                <Search className="mr-1 h-4 w-4" />
-              )}
+              <SearchIcon busy={loading} className="mr-1" />
               {t("reportValid.search")}
             </Button>
             {loading && progress && progress.total > 0 && (

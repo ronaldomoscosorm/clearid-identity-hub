@@ -20,7 +20,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Searching } from "@/components/Searching";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Select,
@@ -547,11 +547,7 @@ function EvacuationReportPage() {
           {t("reportEvac.failed", { error: (listQuery.error as Error).message })}
         </p>
       ) : loading ? (
-        <div className="space-y-2">
-          <Skeleton className="h-24 w-full" />
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
-        </div>
+        <Searching className="py-10" />
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2">

@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  Search,
   Loader2,
   Download,
   Images,
@@ -25,6 +24,7 @@ import { useUserScope } from "@/lib/user-scope";
 import { pickLang } from "@/lib/custom-fields";
 import { useT } from "@/lib/i18n";
 import { CheckList } from "@/components/CheckList";
+import { SearchIcon } from "@/components/Searching";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -343,7 +343,7 @@ function PeopleReportPage() {
 
           <div className="flex items-center gap-3">
             <Button onClick={search} disabled={running}>
-              {running ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Search className="mr-1 h-4 w-4" />}
+              <SearchIcon busy={running} className="mr-1" />
               {running ? t("reportPeople.running") : t("reportPeople.search")}
             </Button>
             {running && <span className="text-xs text-muted-foreground">{t("reportPeople.runningHint")}</span>}

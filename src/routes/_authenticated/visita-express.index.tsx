@@ -2,11 +2,16 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, Pencil, RefreshCw } from "lucide-react";
-import { argusApi, useActiveProfile, type ArgusApiError } from "@/lib/argus-client";
+import {
+  argusApi,
+  useActiveProfile,
+  type ArgusApiError,
+  type VisitVisitor,
+} from "@/lib/argus-client";
+import { Searching } from "@/components/Searching";
 import { VisitForm } from "@/components/VisitForm";
 import { dateLocale, useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -40,7 +45,13 @@ function formatDate(iso?: string | null) {
     : d.toLocaleString(dateLocale(), { dateStyle: "short", timeStyle: "short" });
 }
 
-/** Visitas ainda não encerradas do site do formulário, para alterar sem sair da Visita Express. */
+const visitorName = (v: VisitVisitor) =>
+  [v.firstName, v.lastName].filter(Boolean).join(" ") || v.email || "—";
+
+/**
+ * Visitas do site do formulário com alguém ainda sem check-in, para alterar sem sair da
+ * Visita Express.
+ */
 function ScheduledVisits({ siteId }: { siteId: string }) {
   const { t } = useT();
   const activeProfile = useActiveProfile();
@@ -57,8 +68,10 @@ function ScheduledVisits({ siteId }: { siteId: string }) {
   useEffect(() => {
     setPage(1);
   }, [activeProfile, siteId]);
+  // O ClearID devolve só Active/Inactive em `visitorState`: quem já entrou tem hora de check-in.
   const visits = (query.data ?? [])
-    .slice()
+    .map((v) => ({ ...v, pending: (v.visitors ?? []).filter((p) => !p.checkinTimestampUtc) }))
+    .filter((v) => v.pending.length > 0)
     .sort((a, b) => (a.startDateTimeUtc ?? "").localeCompare(b.startDateTimeUtc ?? ""));
   const totalPages = Math.max(1, Math.ceil(visits.length / PAGE_SIZE));
   const current = Math.min(page, totalPages);
@@ -85,7 +98,7 @@ function ScheduledVisits({ siteId }: { siteId: string }) {
       </CardHeader>
       <CardContent className="space-y-3">
         {query.isLoading ? (
-          <Skeleton className="h-16 w-full" />
+          <Searching />
         ) : query.isError ? (
           <p className="text-sm text-destructive">{(query.error as ArgusApiError).message}</p>
         ) : visits.length === 0 ? (
@@ -111,6 +124,11 @@ function ScheduledVisits({ siteId }: { siteId: string }) {
                     <TableRow key={v.visitEventId}>
                       <TableCell className="font-medium text-foreground">
                         {v.visitEventName || v.visitEventId}
+                        {(v.visitors?.length ?? 0) > 1 && (
+                          <span className="block text-xs font-normal text-muted-foreground">
+                            {v.pending.map(visitorName).join(", ")}
+                          </span>
+                        )}
                       </TableCell>
                       <TableCell className="whitespace-nowrap">
                         {formatDate(v.startDateTimeUtc)}

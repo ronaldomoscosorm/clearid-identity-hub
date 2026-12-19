@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { Camera, Plus, RefreshCw, Eye, Search, Loader2, Pencil, Trash2 } from "lucide-react";
+import { Camera, Plus, RefreshCw, Eye, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import {
   argusApi,
@@ -11,6 +11,7 @@ import {
   type PhotoCampaignTarget,
 } from "@/lib/argus-client";
 import { dateLocale, useT } from "@/lib/i18n";
+import { SearchIcon, Searching } from "@/components/Searching";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -465,14 +466,12 @@ function CreateCampaignDialog({
                   placeholder={t("campaigns.searchPlaceholder")}
                 />
                 <Button type="button" variant="outline" size="sm" onClick={() => setApplied(search.trim())}>
-                  <Search className="h-4 w-4" />
+                  <SearchIcon busy={idsQuery.isFetching} />
                 </Button>
               </div>
               <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-2">
                 {idsQuery.isFetching ? (
-                  <div className="flex items-center gap-2 p-2 text-sm text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin" /> {t("campaigns.searching")}
-                  </div>
+                  <Searching label={t("campaigns.searching")} />
                 ) : applied && results.length === 0 ? (
                   <p className="p-2 text-sm text-muted-foreground">{t("campaigns.noIdentitiesFound")}</p>
                 ) : (

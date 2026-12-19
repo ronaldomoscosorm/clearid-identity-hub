@@ -83,6 +83,8 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "visits.searchVisitor.empty": "Nenhum visitante encontrado.",
     "visits.searchVisitor.lastVisit": "Última visita: {date}",
     "visits.searchVisitor.registered": "Visitante cadastrado",
+    "visits.periodFailed":
+      "Visita gravada, mas o período não foi aplicado à identidade do visitante: {message}",
     "visits.registryFailed":
       "Visita criada, mas o cadastro dos visitantes não foi atualizado: {message}",
     "companies.section.data": "Dados da empresa",
@@ -691,7 +693,7 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "visits.areaEmpty": "Este site não tem áreas habilitadas para visitas no ClearID.",
     "visits.areaLockedHint": "A área não pode ser alterada depois que a visita é criada.",
     "visits.express.scheduled": "Visitas agendadas",
-    "visits.express.scheduledEmpty": "Nenhuma visita agendada.",
+    "visits.express.scheduledEmpty": "Nenhuma visita aguardando check-in.",
     "visits.express.col.visit": "Visita",
     "visits.express.col.start": "Início",
     "visits.express.col.end": "Fim",
@@ -1007,6 +1009,8 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "visits.searchVisitor.empty": "No visitor found.",
     "visits.searchVisitor.lastVisit": "Last visit: {date}",
     "visits.searchVisitor.registered": "Registered visitor",
+    "visits.periodFailed":
+      "Visit saved, but its period was not applied to the visitor's identity: {message}",
     "visits.registryFailed": "Visit created, but the visitor registry was not updated: {message}",
     "companies.section.data": "Company details",
     "companies.page.back": "Back to companies",
@@ -1610,7 +1614,7 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "visits.areaEmpty": "This site has no areas enabled for visits in ClearID.",
     "visits.areaLockedHint": "The area cannot be changed after the visit is created.",
     "visits.express.scheduled": "Scheduled visits",
-    "visits.express.scheduledEmpty": "No scheduled visits.",
+    "visits.express.scheduledEmpty": "No visits awaiting check-in.",
     "visits.express.col.visit": "Visit",
     "visits.express.col.start": "Start",
     "visits.express.col.end": "End",
@@ -1925,6 +1929,8 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "visits.searchVisitor.empty": "Ningún visitante encontrado.",
     "visits.searchVisitor.lastVisit": "Última visita: {date}",
     "visits.searchVisitor.registered": "Visitante registrado",
+    "visits.periodFailed":
+      "Visita guardada, pero el período no se aplicó a la identidad del visitante: {message}",
     "visits.registryFailed":
       "Visita creada, pero el registro de visitantes no se actualizó: {message}",
     "companies.section.data": "Datos de la empresa",
@@ -2536,7 +2542,7 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "visits.areaEmpty": "Este sitio no tiene áreas habilitadas para visitas en ClearID.",
     "visits.areaLockedHint": "El área no se puede cambiar después de crear la visita.",
     "visits.express.scheduled": "Visitas programadas",
-    "visits.express.scheduledEmpty": "Ninguna visita programada.",
+    "visits.express.scheduledEmpty": "Ninguna visita pendiente de check-in.",
     "visits.express.col.visit": "Visita",
     "visits.express.col.start": "Inicio",
     "visits.express.col.end": "Fin",

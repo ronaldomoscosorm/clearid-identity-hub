@@ -12,6 +12,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { CredentialsDialog } from "@/components/CredentialsDialog";
+import { SearchIcon, Searching } from "@/components/Searching";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,11 +38,24 @@ function formatDate(iso?: string | null) {
   }
 }
 
-/** Expected → CheckedIn → CheckedOut */
-function visitorStateBadge(state: string | null | undefined, t: (k: string) => string) {
-  const s = (state ?? "").toLowerCase();
-  if (s === "checkedin") return <Badge>{t("visits.state.checkedIn")}</Badge>;
-  if (s === "checkedout") return <Badge variant="secondary">{t("visits.state.checkedOut")}</Badge>;
+/**
+ * Situação pelos horários de entrada e saída: em `visitorState` o ClearID devolve
+ * Active/Inactive, e Inactive serve tanto para quem não chegou quanto para quem já saiu.
+ */
+function visitorStage(v: VisitVisitor): "expected" | "checkedIn" | "checkedOut" {
+  if (!v.checkinTimestampUtc) return "expected";
+  // A saída só vale se for posterior à última entrada.
+  return v.checkoutTimestampUtc &&
+    Date.parse(v.checkoutTimestampUtc) >= Date.parse(v.checkinTimestampUtc)
+    ? "checkedOut"
+    : "checkedIn";
+}
+
+function visitorStateBadge(v: VisitVisitor, t: (k: string) => string) {
+  const stage = visitorStage(v);
+  if (stage === "checkedIn") return <Badge>{t("visits.state.checkedIn")}</Badge>;
+  if (stage === "checkedOut")
+    return <Badge variant="secondary">{t("visits.state.checkedOut")}</Badge>;
   return <Badge variant="outline">{t("visits.state.expected")}</Badge>;
 }
 
@@ -99,16 +113,14 @@ function VisitasPage() {
             />
           </div>
           <Button onClick={() => setApplied(search.trim())} disabled={query.isFetching}>
+            <SearchIcon busy={query.isFetching} className="mr-1" />
             {t("common.search")}
           </Button>
         </CardContent>
       </Card>
 
       {query.isLoading ? (
-        <div className="space-y-2">
-          <Skeleton className="h-28 w-full" />
-          <Skeleton className="h-28 w-full" />
-        </div>
+        <Searching className="py-10" />
       ) : query.isError ? (
         <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
           {(query.error as ArgusApiError).message}
@@ -187,12 +199,11 @@ function VisitCard({ visit, onChanged }: { visit: VisitEvent; onChanged: () => v
       return next;
     });
 
-  const stateOf = (v: VisitVisitor) => (v.visitorState ?? "").toLowerCase();
-  const selArr = [...sel];
-  const canCheckIn = selArr.some((id) => stateOf(visitors.find((v) => v.visitorId === id)!) !== "checkedin");
-  const canCheckOut = selArr.some(
-    (id) => stateOf(visitors.find((v) => v.visitorId === id)!) === "checkedin",
-  );
+  const selected = visitors.filter((v) => sel.has(v.visitorId));
+  const toCheckIn = selected.filter((v) => visitorStage(v) !== "checkedIn").map((v) => v.visitorId);
+  const toCheckOut = selected
+    .filter((v) => visitorStage(v) === "checkedIn")
+    .map((v) => v.visitorId);
 
   return (
     <Card>
@@ -248,7 +259,7 @@ function VisitCard({ visit, onChanged }: { visit: VisitEvent; onChanged: () => v
                       <span className="ml-2 text-xs text-muted-foreground">{v.email}</span>
                     )}
                   </span>
-                  {visitorStateBadge(v.visitorState, t)}
+                  {visitorStateBadge(v, t)}
                   {v.identityId ? (
                     <CredentialsDialog identityId={v.identityId} />
                   ) : (
@@ -264,8 +275,8 @@ function VisitCard({ visit, onChanged }: { visit: VisitEvent; onChanged: () => v
             <div className="flex gap-2">
               <Button
                 size="sm"
-                disabled={!canCheckIn || busy}
-                onClick={() => checkIn.mutate(selArr)}
+                disabled={toCheckIn.length === 0 || busy}
+                onClick={() => checkIn.mutate(toCheckIn)}
               >
                 {checkIn.isPending ? (
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" />
@@ -277,8 +288,8 @@ function VisitCard({ visit, onChanged }: { visit: VisitEvent; onChanged: () => v
               <Button
                 size="sm"
                 variant="outline"
-                disabled={!canCheckOut || busy}
-                onClick={() => checkOut.mutate(selArr)}
+                disabled={toCheckOut.length === 0 || busy}
+                onClick={() => checkOut.mutate(toCheckOut)}
               >
                 {checkOut.isPending ? (
                   <Loader2 className="mr-1 h-4 w-4 animate-spin" />

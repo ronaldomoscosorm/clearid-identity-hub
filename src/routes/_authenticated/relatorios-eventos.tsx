@@ -10,8 +10,7 @@ import {
   ChevronsUpDown,
   Code2,
   Download,
-  Loader2,
-  Search,
+  Hourglass,
 } from "lucide-react";
 import { toast } from "sonner";
 import * as XLSX from "xlsx";
@@ -25,6 +24,7 @@ import { useAreaSitesSync } from "@/lib/access-area-sites";
 import { CheckList } from "@/components/CheckList";
 import { DateTimeField } from "@/components/DateTimeField";
 import { normalizeForSearch } from "@/lib/text-search";
+import { SearchIcon } from "@/components/Searching";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Input } from "@/components/ui/input";
@@ -724,11 +724,7 @@ function AccessEventsReportPage() {
 
           <div className="flex flex-wrap items-center gap-3">
             <Button onClick={search} disabled={running || !areaSync.settled}>
-              {running ? (
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <Search className="mr-2 h-4 w-4" />
-              )}
+              <SearchIcon busy={running} className="mr-2" />
               {running ? t("reportEvents.searching") : t("reportEvents.search")}
             </Button>
             <span className="text-xs text-muted-foreground">{t("reportEvents.periodHint")}</span>
@@ -742,7 +738,7 @@ function AccessEventsReportPage() {
           aria-live="polite"
           className="fixed inset-0 z-50 flex cursor-wait flex-col items-center justify-center gap-3 bg-background/70 backdrop-blur-sm"
         >
-          <Loader2 className="h-10 w-10 animate-spin text-primary" />
+          <Hourglass className="h-10 w-10 animate-pulse text-primary" />
           <p className="text-sm font-medium text-foreground">{t("reportEvents.searching")}</p>
         </div>
       )}

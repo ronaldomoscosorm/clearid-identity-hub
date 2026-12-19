@@ -29,6 +29,7 @@ import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Searching } from "@/components/Searching";
 import { Badge } from "@/components/ui/badge";
 import {
   Select,
@@ -314,15 +315,11 @@ function RegrasPage() {
             </TableHeader>
             <TableBody>
               {membersQuery.isLoading ? (
-                Array.from({ length: 5 }).map((_, i) => (
-                  <TableRow key={i}>
-                    {Array.from({ length: 5 }).map((__, j) => (
-                      <TableCell key={j}>
-                        <Skeleton className="h-6 w-full" />
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))
+                <TableRow>
+                  <TableCell colSpan={5}>
+                    <Searching />
+                  </TableCell>
+                </TableRow>
               ) : membersQuery.error ? (
                 <TableRow>
                   <TableCell colSpan={5} className="text-center text-sm text-destructive">
@@ -843,8 +840,8 @@ function AddMembersDialog({
                 </TableRow>
               ) : searchQuery.isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
-                    <Loader2 className="mr-2 inline h-4 w-4 animate-spin" /> {t("rules.searching")}
+                  <TableCell colSpan={5}>
+                    <Searching label={t("rules.searching")} />
                   </TableCell>
                 </TableRow>
               ) : searchQuery.error ? (

@@ -1,7 +1,7 @@
 import { useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState, type ReactNode } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Plus, Search, Trash2, X, Loader2, UserCheck } from "lucide-react";
+import { ArrowLeft, Hourglass, Plus, Search, Trash2, X, Loader2, UserCheck } from "lucide-react";
 import { toast } from "sonner";
 import {
   argusApi,
@@ -16,6 +16,7 @@ import { useArgusConfig } from "@/lib/argus-env";
 import { useClientSettings } from "@/lib/client-settings";
 import { useUserScope } from "@/lib/user-scope";
 import { CredentialsDialog } from "@/components/CredentialsDialog";
+import { SearchIcon, Searching } from "@/components/Searching";
 import { PhotoCapture } from "@/components/PhotoCapture";
 import { dateLocale, useT } from "@/lib/i18n";
 import { DateTimeField } from "@/components/DateTimeField";
@@ -47,6 +48,8 @@ type VisitorRow = {
   identityId?: string | null;
   registrationCode?: string | null;
   recordId?: string;
+  /** Identidade do cadastro do sistema (nem sempre vinculada à visita). */
+  registeredIdentityId?: string | null;
   fullName: string;
   email: string;
   document: string;
@@ -172,6 +175,7 @@ async function loadVisitInitial(visitEventId: string): Promise<VisitInitial> {
         // Só usa o cadastro quando a correspondência é única (evita homônimos).
         if (matches.length === 1) {
           row.recordId = matches[0].id;
+          row.registeredIdentityId = matches[0].identityId ?? null;
           row.document = matches[0].documentNumber ?? "";
           row.companyId = matches[0].companyId ?? undefined;
           row.companyName = matches[0].companyName ?? "";
@@ -302,6 +306,19 @@ export function VisitForm({
   // Padrão: início = agora, término = agora + 12h (ambos editáveis).
   const [start, setStart] = useState(() => initial?.start ?? toLocalInput(new Date()));
   const [end, setEnd] = useState(() => initial?.end ?? defaultEnd(new Date()));
+  const [startEdited, setStartEdited] = useState(editing);
+  const [endEdited, setEndEdited] = useState(editing);
+  // Com a tela aberta entre uma visita e outra, as datas não alteradas acompanham o relógio.
+  const followClock = !editing && !startEdited && !endEdited;
+  useEffect(() => {
+    if (!followClock) return;
+    const timer = setInterval(() => {
+      const now = new Date();
+      setStart(toLocalInput(now));
+      setEnd(defaultEnd(now));
+    }, 30_000);
+    return () => clearInterval(timer);
+  }, [followClock]);
   const [requester, setRequester] = useState<Picked | null>(initial?.requester ?? null);
   const [hosts, setHosts] = useState<Picked[]>(initial?.hosts ?? []);
   const [visitors, setVisitors] = useState<VisitorRow[]>(
@@ -334,6 +351,7 @@ export function VisitForm({
   const pickRegisteredVisitor = (r: VisitorRecord) => {
     const row: VisitorRow = {
       recordId: r.id,
+      registeredIdentityId: r.identityId ?? null,
       fullName: r.fullName,
       email: r.email ?? "",
       document: r.documentNumber ?? "",
@@ -479,6 +497,7 @@ export function VisitForm({
         identityType: "Visitor", // identidade criada pela visita nasce como Visitor
         workerTypeCode: "Terceiros", // visitante
         siteId,
+        systemData: { activationDateUtc: toUtcIso(start), expirationDateUtc: toUtcIso(end) },
       });
       id = created.identityId;
     }
@@ -490,6 +509,34 @@ export function VisitForm({
       /* falha de sincronização não impede o visitante de entrar */
     }
     return id;
+  };
+
+  // O Security Center recebe a validade do titular pela identidade, não pela visita.
+  const applyVisitPeriod = async (ids: string[]) => {
+    const period = { startUtc: toUtcIso(start), endUtc: toUtcIso(end) };
+    const previous = initial
+      ? { startUtc: toUtcIso(initial.start), endUtc: toUtcIso(initial.end) }
+      : undefined;
+    const results = await Promise.allSettled(
+      ids.map((id) => argusApi.setVisitorAccessPeriod(id, period, previous)),
+    );
+    const errors = results.flatMap((r) =>
+      r.status === "rejected" ? [(r.reason as Error).message] : [],
+    );
+    const changed = ids.filter((_, i) => {
+      const r = results[i];
+      return r.status === "fulfilled" && r.value;
+    });
+    if (changed.length) {
+      try {
+        await argusApi.synchronizeIdentities(changed, siteId);
+      } catch (e) {
+        errors.push((e as Error).message);
+      }
+    }
+    if (errors.length) {
+      toast.warning(t("visits.periodFailed", { message: errors.join("; ") }), { duration: 12000 });
+    }
   };
 
   const create = useMutation({
@@ -551,6 +598,9 @@ export function VisitForm({
             visitors: builtVisitors,
           });
 
+      const periodIds = rows.map((v, idx) => identityIds[idx] ?? v.registeredIdentityId);
+      await applyVisitPeriod([...new Set(periodIds.filter((id): id is string => Boolean(id)))]);
+
       // Cadastro do sistema: grava/atualiza os visitantes para pesquisas futuras.
       // Falha aqui não desfaz a visita já gravada no ClearID — só avisa.
       try {
@@ -603,13 +653,16 @@ export function VisitForm({
         return;
       }
       if (express) {
-        // Fica na tela, pronta para o próximo visitante (mantém anfitrião, motivo, site e área).
+        // Fica na tela, pronta para a próxima visita (mantém motivo, site e área).
         toast.success(t("visits.createdScheduled"));
         qc.invalidateQueries({ queryKey: ["visits"] });
+        setHosts([]);
         setVisitors([{ ...EMPTY_VISITOR }]);
         const now = new Date();
         setStart(toLocalInput(now));
         setEnd(defaultEnd(now));
+        setStartEdited(false);
+        setEndEdited(false);
         setErrors({});
         return;
       }
@@ -827,13 +880,20 @@ export function VisitForm({
               value={start}
               onChange={(v) => {
                 setStart(v);
-                // Término padrão: 12h após o início (continua editável).
-                if (v) setEnd(defaultEnd(new Date(v)));
+                setStartEdited(true);
+                // O término acompanha o início só enquanto é o padrão; informado, é mantido.
+                if (v && !endEdited) setEnd(defaultEnd(new Date(v)));
               }}
             />
           </Field>
           <Field label={t("visits.end")} error={errors.end}>
-            <DateTimeField value={end} onChange={setEnd} />
+            <DateTimeField
+              value={end}
+              onChange={(v) => {
+                setEnd(v);
+                setEndEdited(true);
+              }}
+            />
             <p className="text-xs text-muted-foreground">{t("visits.endHint")}</p>
           </Field>
         </CardContent>
@@ -1054,7 +1114,7 @@ function VisitorSearch({ onPick }: { onPick: (r: VisitorRecord) => void }) {
           className="pl-8"
         />
         {query.isFetching && (
-          <Loader2 className="absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />
+          <Hourglass className="absolute right-2.5 top-1/2 h-4 w-4 -translate-y-1/2 animate-pulse text-muted-foreground" />
         )}
       </div>
       {term.length >= 2 &&
@@ -1166,7 +1226,7 @@ function IdentityPicker({
           placeholder={t("visits.searchIdentity")}
         />
         <Button type="button" variant="outline" size="icon" onClick={() => setApplied(q.trim())}>
-          <Search className="h-4 w-4" />
+          <SearchIcon busy={query.isFetching} />
         </Button>
       </div>
       {allowAllSites && (
@@ -1178,7 +1238,7 @@ function IdentityPicker({
       {applied && (
         <div className="max-h-40 overflow-y-auto rounded-md border">
           {query.isFetching ? (
-            <p className="p-2 text-sm text-muted-foreground">{t("common.loading")}</p>
+            <Searching className="py-3" />
           ) : results.length === 0 ? (
             <p className="p-2 text-sm text-muted-foreground">{t("visits.noIdentityFound")}</p>
           ) : (
