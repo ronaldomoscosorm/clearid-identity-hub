@@ -79,6 +79,7 @@ type SortKey =
   | "external_id"
   | "company_name"
   | "worker_type"
+  | "credential"
   | "site_name"
   | "area_name";
 
@@ -98,6 +99,7 @@ const COLUMNS: { key: SortKey; label: string }[] = [
   { key: "external_id", label: "reportEvents.col.externalId" },
   { key: "company_name", label: "reportEvents.col.company" },
   { key: "worker_type", label: "reportEvents.col.workerType" },
+  { key: "credential", label: "reportEvents.col.credential" },
   { key: "site_name", label: "reportEvents.col.site" },
   { key: "area_name", label: "reportEvents.col.area" },
 ];
@@ -833,6 +835,7 @@ function AccessEventsReportPage() {
                           </TableCell>
                           <TableCell>{e.company_name ?? "—"}</TableCell>
                           <TableCell>{e.worker_type ?? "—"}</TableCell>
+                          <TableCell className="whitespace-nowrap">{e.credential ?? "—"}</TableCell>
                           <TableCell>{e.site_name ?? "—"}</TableCell>
                           <TableCell>{e.area_name ?? "—"}</TableCell>
                         </TableRow>

@@ -79,6 +79,14 @@ Sem uso hoje (conferir antes de apagar): `lib/scsaas-client.ts`, `integrations/s
 - Check-in e check-out saem de `checkinTimestampUtc` e `checkoutTimestampUtc`; `visitorState` só traz Active/Inactive
 - `SiteNotVisitableException`: o site não tem perfil de visita com `plannedVisitAllowed=true`. Há sites de mesmo nome em clientes diferentes (Alphaville na Corteva e na Vylor): conferir a conta antes de mexer no perfil
 
+## Acesso manual e leitoras
+- Acesso manual vale só para o tipo Entregador-Motorista (view `access_manual_worker_types`: código `ENT` ou nome com "entregador" ou "motorista") e só em leitora liberada
+- A liberação é por leitora (porta + lado), na tela Leitoras: `access_readers.manual_access`, que nasce `false`. Entrada e saída da mesma porta são liberadas separadamente
+- A tela lista só as leitoras liberadas do site do cabeçalho; leitora liberada sem site identificado aparece em todos os sites
+- Quem garante a regra é a função `access_manual_register`: recusa porta não liberada e pessoa de outro tipo, e usa a hora do banco. Mudança na regra vai na função, não só na tela
+- O registro vira evento em `access_events` (`source = 'manual'`, credencial "Acesso manual", `imported_by` = quem registrou) e entra em Eventos; em Permanência e Evacuação, só se a leitora estiver classificada como entrada ou saída
+- A classificação em Leitoras vale também para os eventos antigos, porque as views a aplicam na consulta. Sugestão oposta à classificação indica leitora trocada: conferir no local antes de mudar
+
 ## Sistemas ao redor
 - `../ArgusClearID` — ArgusClearId.Api e ArgusSCSaaS (.NET, Azure DevOps)
 - `../PortalArgus` — login/SSO (ArthosMFA), CorporateData e o Portal; `PortalArgus/PortalArgus` é um repositório Git separado
