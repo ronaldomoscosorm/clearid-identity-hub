@@ -898,6 +898,7 @@ export type Database = {
           direction: string | null
           door: string
           id: string
+          manual_access: boolean
           notes: string | null
           profile: string
           side: string
@@ -909,6 +910,7 @@ export type Database = {
           direction?: string | null
           door: string
           id?: string
+          manual_access?: boolean
           notes?: string | null
           profile: string
           side?: string
@@ -920,6 +922,7 @@ export type Database = {
           direction?: string | null
           door?: string
           id?: string
+          manual_access?: boolean
           notes?: string | null
           profile?: string
           side?: string
@@ -1203,6 +1206,7 @@ export type Database = {
           first_event_at: string | null
           in_catalog: boolean | null
           last_event_at: string | null
+          manual_access: boolean | null
           notes: string | null
           profile: string | null
           side: string | null

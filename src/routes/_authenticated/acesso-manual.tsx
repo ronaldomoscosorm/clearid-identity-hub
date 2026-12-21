@@ -128,6 +128,7 @@ function ManualAccessPage() {
         .from("access_readers_view")
         .select("door, side, direction, site_name")
         .eq("profile", activeProfile)
+        .eq("manual_access", true)
         .order("door")
         .order("side");
       if (error) throw new Error(error.message);
@@ -136,7 +137,7 @@ function ManualAccessPage() {
     enabled: Boolean(activeProfile),
     staleTime: 5 * 60 * 1000,
   });
-  // Portas do site: pelo site gravado na leitora ou, na falta, pelo código no nome da
+  // Portas do site liberadas para acesso manual: pelo site gravado na leitora ou, na falta, pelo código no nome da
   // porta. A porta sem site identificado também é listada, depois das do site.
   const readers = useMemo((): Reader[] => {
     if (!siteName) return [];

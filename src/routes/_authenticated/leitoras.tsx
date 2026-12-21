@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Searching } from "@/components/Searching";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -61,6 +62,8 @@ interface ReaderRow {
   /** Classificação gravada no catálogo; null = não classificada (vale a do lado). */
   direction: Direction | null;
   siteName: string | null;
+  /** A tela Acesso manual aceita registros nesta leitora. */
+  manualAccess: boolean;
   /** Site da leitora para a separação por cliente: o gravado ou, na falta, o do código da porta. */
   site: string | null;
   /** Parcela (0–1) dos dias de uso em que a leitora foi a primeira/última leitura do dia da pessoa. */
@@ -73,6 +76,7 @@ interface ReaderChange {
   side: string;
   direction: Direction | null;
   site_name: string | null;
+  manual_access: boolean;
 }
 
 /** Valores de "sem escolha" nos dropdowns (o Select não aceita valor vazio). */
@@ -158,7 +162,7 @@ function ReadersPage() {
       fetchAll((from, to) =>
         supabase
           .from("access_readers")
-          .select("door, side, direction, site_name", { count: "exact" })
+          .select("door, side, direction, site_name, manual_access", { count: "exact" })
           .eq("profile", activeProfile)
           .order("door")
           .order("side")
@@ -244,6 +248,7 @@ function ReadersPage() {
         bySide: asDirection(r.direction_by_side),
         direction: asDirection(c?.direction),
         siteName: c?.site_name ?? null,
+        manualAccess: c?.manual_access ?? false,
         site: c?.site_name ?? siteByCode.get(doorCode(door)) ?? null,
         usage: u && u.person_days >= MIN_SAMPLE ? { first, last } : null,
         suggestion: u ? suggest(u.person_days, first, last) : null,
@@ -310,22 +315,33 @@ function ReadersPage() {
         entityType: "access_reader",
         entityLabel: one ? [one.door, one.side].filter(Boolean).join(" · ") : null,
         summary: one
-          ? `Classificou a leitora ${[one.door, one.side].filter(Boolean).join(" · ")}`
+          ? `Configurou a leitora ${[one.door, one.side].filter(Boolean).join(" · ")}`
           : `Classificou ${changes.length} leitoras pelas sugestões`,
         details: one
-          ? { direction: one.direction, site: one.site_name }
+          ? { direction: one.direction, site: one.site_name, manualAccess: one.manual_access }
           : { count: changes.length },
       });
       toast.success(one ? t("readers.saved") : t("readers.savedMany", { count: changes.length }));
       setConfirmBulk(false);
+      void qc.invalidateQueries({ queryKey: ["access-manual-readers", activeProfile] });
       return qc.invalidateQueries({ queryKey: ["access-readers-catalog", activeProfile] });
     },
     onError: (e) => toast.error((e as Error).message),
   });
 
-  const change = (r: ReaderRow, patch: Partial<Pick<ReaderChange, "direction" | "site_name">>) =>
+  const change = (
+    r: ReaderRow,
+    patch: Partial<Pick<ReaderChange, "direction" | "site_name" | "manual_access">>,
+  ) =>
     save.mutate([
-      { door: r.door, side: r.side, direction: r.direction, site_name: r.siteName, ...patch },
+      {
+        door: r.door,
+        side: r.side,
+        direction: r.direction,
+        site_name: r.siteName,
+        manual_access: r.manualAccess,
+        ...patch,
+      },
     ]);
 
   const directionLabel = (d: Direction) =>
@@ -450,6 +466,7 @@ function ReadersPage() {
                       <TableHead>{t("readers.col.suggestion")}</TableHead>
                       <TableHead>{t("readers.col.class")}</TableHead>
                       <TableHead>{t("readers.col.site")}</TableHead>
+                      <TableHead>{t("readers.col.manual")}</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -542,6 +559,14 @@ function ReadersPage() {
                             </SelectContent>
                           </Select>
                         </TableCell>
+                        <TableCell>
+                          <Switch
+                            checked={r.manualAccess}
+                            onCheckedChange={(v) => change(r, { manual_access: v })}
+                            disabled={locked}
+                            aria-label={t("readers.col.manual")}
+                          />
+                        </TableCell>
                       </TableRow>
                     ))}
                   </TableBody>
@@ -597,6 +622,7 @@ function ReadersPage() {
                     side: r.side,
                     direction: r.suggestion,
                     site_name: r.siteName,
+                    manual_access: r.manualAccess,
                   })),
                 );
               }}

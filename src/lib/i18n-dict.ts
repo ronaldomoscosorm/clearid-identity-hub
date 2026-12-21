@@ -339,6 +339,7 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "readers.col.suggestion": "Sugestão",
     "readers.col.class": "Classificação",
     "readers.col.site": "Site da porta",
+    "readers.col.manual": "Aceita acesso manual",
     "readers.usage": "1ª do dia {first}% · última {last}%",
     "readers.fewReadings": "Poucas leituras",
     "readers.apply": "Aplicar",
@@ -673,7 +674,8 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "manualAccess.chooseSite": "Escolha o site no topo da página para registrar acessos manuais.",
     "manualAccess.siteError": "Não foi possível carregar os sites do cliente.",
     "manualAccess.noType": "Este cliente não tem o tipo de trabalhador Entregador-Motorista.",
-    "manualAccess.noDoors": "Nenhuma porta encontrada para este site.",
+    "manualAccess.noDoors":
+      "Nenhuma porta deste site aceita acesso manual. A liberação é feita em Leitoras.",
     "manualAccess.setupError": "A estrutura do acesso manual não foi encontrada no banco: {error}",
     "visits.express.title": "Visita Express",
     "visits.express.subtitle":
@@ -1264,6 +1266,7 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "readers.col.suggestion": "Suggestion",
     "readers.col.class": "Classification",
     "readers.col.site": "Door site",
+    "readers.col.manual": "Accepts manual access",
     "readers.usage": "1st of day {first}% · last {last}%",
     "readers.fewReadings": "Few readings",
     "readers.apply": "Apply",
@@ -1594,7 +1597,7 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "manualAccess.chooseSite": "Choose the site at the top of the page to record manual accesses.",
     "manualAccess.siteError": "Could not load the client's sites.",
     "manualAccess.noType": "This client has no Delivery Driver worker type.",
-    "manualAccess.noDoors": "No doors found for this site.",
+    "manualAccess.noDoors": "No door at this site accepts manual access. Allow it in Readers.",
     "manualAccess.setupError": "The manual access structure was not found in the database: {error}",
     "visits.express.title": "Express Visit",
     "visits.express.subtitle":
@@ -2186,6 +2189,7 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "readers.col.suggestion": "Sugerencia",
     "readers.col.class": "Clasificación",
     "readers.col.site": "Sitio de la puerta",
+    "readers.col.manual": "Acepta acceso manual",
     "readers.usage": "1.ª del día {first}% · última {last}%",
     "readers.fewReadings": "Pocas lecturas",
     "readers.apply": "Aplicar",
@@ -2521,7 +2525,8 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
       "Elija el sitio en la parte superior de la página para registrar accesos manuales.",
     "manualAccess.siteError": "No fue posible cargar los sitios del cliente.",
     "manualAccess.noType": "Este cliente no tiene el tipo de trabajador Repartidor-Conductor.",
-    "manualAccess.noDoors": "Ninguna puerta encontrada para este sitio.",
+    "manualAccess.noDoors":
+      "Ninguna puerta de este sitio acepta acceso manual. Se habilita en Lectoras.",
     "manualAccess.setupError":
       "La estructura del acceso manual no fue encontrada en la base de datos: {error}",
     "visits.express.title": "Visita Express",
