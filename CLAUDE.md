@@ -70,6 +70,15 @@ Sem uso hoje (conferir antes de apagar): `lib/scsaas-client.ts`, `integrations/s
 - Pessoa salva sem regra recebe a regra padrão do site dela (`ensureDefaultRule`)
 - Menus vêm do perfil do Portal Argus. Tela nova pede três coisas: item em `NAV`, entrada no `MenuCatalog` da ArgusClearId.Api e seed de menu em `PortalArgus/sql/supabase/`
 
+## Visitas e foto do visitante
+- O visitante da visita e a pessoa (identidade) são registros separados no ClearID. A visita só se liga à pessoa pelo `identityId` do visitante
+- Foto: o `VisitForm` grava na identidade, antes de criar a visita. A foto do visitante só entra no check-in, pela `v4` (multipart); a `VisitService.CheckInAsync` da API busca a foto da identidade vinculada e envia. Sem foto, ou se o ClearID a recusar, o check-in segue pela `v3` em JSON. O resto das visitas usa a `v3` (`VisitApiVersion`)
+- Testado em 19/12/2026 só com ClearID simulado; falta confirmar no ClearID real e no Security Center
+- O perfil de visita do site tem `pictureSettings.enabled` e `saveInClearId`. Pelo nome, o segundo é o que guarda a foto no ClearID; conferir os dois quando a foto não aparecer
+- Período: o Security Center recebe a validade da identidade, não a da visita. `setVisitorAccessPeriod` leva o período à identidade só quando ela é do tipo Visitor; funcionário reaproveitado pelo e-mail fica como está
+- Check-in e check-out saem de `checkinTimestampUtc` e `checkoutTimestampUtc`; `visitorState` só traz Active/Inactive
+- `SiteNotVisitableException`: o site não tem perfil de visita com `plannedVisitAllowed=true`. Há sites de mesmo nome em clientes diferentes (Alphaville na Corteva e na Vylor): conferir a conta antes de mexer no perfil
+
 ## Sistemas ao redor
 - `../ArgusClearID` — ArgusClearId.Api e ArgusSCSaaS (.NET, Azure DevOps)
 - `../PortalArgus` — login/SSO (ArthosMFA), CorporateData e o Portal; `PortalArgus/PortalArgus` é um repositório Git separado
