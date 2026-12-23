@@ -624,7 +624,7 @@ export function VisitForm({
           });
         } catch (e) {
           // O ClearID não altera visita com início próximo ou já passado. Na Visita Express,
-          // sem check-in, a alteração vira uma visita nova e a anterior é cancelada.
+          // sem check-in, a alteração vira uma visita nova e a anterior é excluída.
           if (!express || !isClearIdEditLocked((e as Error).message)) throw e;
           if (initial.checkedIn) throw new Error(t("visits.editLockedCheckedIn"));
           visit = await createVisit(
@@ -633,13 +633,9 @@ export function VisitForm({
           );
           recreated = true;
           try {
-            await argusApi.decideVisit(
-              initial.visitEventId,
-              "cancel",
-              t("visits.recreatedComment"),
-            );
+            await argusApi.deleteVisit(initial.visitEventId);
           } catch (err) {
-            toast.warning(t("visits.cancelOldFailed", { message: (err as Error).message }), {
+            toast.warning(t("visits.deleteOldFailed", { message: (err as Error).message }), {
               duration: 12000,
             });
           }

@@ -686,10 +686,9 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "visits.saveChanges": "Salvar alterações",
     "visits.updated": "Visita atualizada.",
     "visits.recreated":
-      "O ClearID não altera visita com início próximo: foi criada uma visita nova com os dados alterados e a anterior foi cancelada.",
-    "visits.recreatedComment": "Substituída por uma visita nova na alteração pela Visita Express.",
-    "visits.cancelOldFailed":
-      "A visita nova foi criada, mas a anterior não foi cancelada ({message}). Cancele-a na lista de visitas.",
+      "O ClearID não altera visita com início próximo: foi criada uma visita nova com os dados alterados e a anterior foi excluída.",
+    "visits.deleteOldFailed":
+      "A visita nova foi criada, mas a anterior não foi excluída ({message}). Exclua-a na lista de visitas.",
     "visits.editLockedCheckedIn":
       "O ClearID não altera visita com início próximo ou já iniciada, e um visitante já fez check-in. Faça o check-out e crie uma visita nova.",
     "visits.validation.documentRequired": "Informe o documento do visitante.",
@@ -1615,10 +1614,9 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "visits.saveChanges": "Save changes",
     "visits.updated": "Visit updated.",
     "visits.recreated":
-      "ClearID does not change a visit whose start is close: a new visit was created with the changes and the previous one was cancelled.",
-    "visits.recreatedComment": "Replaced by a new visit when edited in Express Visit.",
-    "visits.cancelOldFailed":
-      "The new visit was created, but the previous one was not cancelled ({message}). Cancel it in the visit list.",
+      "ClearID does not change a visit whose start is close: a new visit was created with the changes and the previous one was deleted.",
+    "visits.deleteOldFailed":
+      "The new visit was created, but the previous one was not deleted ({message}). Delete it in the visit list.",
     "visits.editLockedCheckedIn":
       "ClearID does not change a visit whose start is close or past, and a visitor has already checked in. Check them out and create a new visit.",
     "visits.validation.documentRequired": "Enter the visitor's document.",
@@ -2552,10 +2550,9 @@ export const dictionaries: Record<Lang, Record<string, string>> = {
     "visits.saveChanges": "Guardar cambios",
     "visits.updated": "Visita actualizada.",
     "visits.recreated":
-      "ClearID no modifica una visita con inicio cercano: se creó una visita nueva con los cambios y la anterior fue cancelada.",
-    "visits.recreatedComment": "Reemplazada por una visita nueva al editarla en la Visita Express.",
-    "visits.cancelOldFailed":
-      "La visita nueva fue creada, pero la anterior no fue cancelada ({message}). Cancélela en la lista de visitas.",
+      "ClearID no modifica una visita con inicio cercano: se creó una visita nueva con los cambios y la anterior fue eliminada.",
+    "visits.deleteOldFailed":
+      "La visita nueva fue creada, pero la anterior no fue eliminada ({message}). Elimínela en la lista de visitas.",
     "visits.editLockedCheckedIn":
       "ClearID no modifica una visita con inicio cercano o ya iniciada, y un visitante ya hizo check-in. Haga el check-out y cree una visita nueva.",
     "visits.validation.documentRequired": "Indique el documento del visitante.",

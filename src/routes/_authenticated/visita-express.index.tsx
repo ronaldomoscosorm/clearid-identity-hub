@@ -1,11 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { ChevronLeft, ChevronRight, Pencil, RefreshCw } from "lucide-react";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, Pencil, RefreshCw, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import {
   argusApi,
   useActiveProfile,
   type ArgusApiError,
+  type VisitEvent,
   type VisitVisitor,
 } from "@/lib/argus-client";
 import { Searching } from "@/components/Searching";
@@ -13,6 +15,16 @@ import { VisitForm } from "@/components/VisitForm";
 import { dateLocale, useT } from "@/lib/i18n";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import {
   Table,
   TableBody,
@@ -56,6 +68,16 @@ function ScheduledVisits({ siteId }: { siteId: string }) {
   const { t } = useT();
   const activeProfile = useActiveProfile();
   const [page, setPage] = useState(1);
+  const [toDelete, setToDelete] = useState<VisitEvent | null>(null);
+  const del = useMutation({
+    mutationFn: (visitEventId: string) => argusApi.deleteVisit(visitEventId),
+    onSuccess: () => {
+      toast.success(t("visits.deletedToast"));
+      setToDelete(null);
+      query.refetch();
+    },
+    onError: (e) => toast.error((e as ArgusApiError).message, { duration: 10000 }),
+  });
   // Cliente e site fazem parte da consulta: trocar qualquer um deles relê a lista.
   const query = useQuery({
     queryKey: ["visits", "express-scheduled", activeProfile, siteId],
@@ -116,7 +138,7 @@ function ScheduledVisits({ siteId }: { siteId: string }) {
                     <TableHead className="whitespace-nowrap">
                       {t("visits.express.col.end")}
                     </TableHead>
-                    <TableHead className="w-10" />
+                    <TableHead className="w-20" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -136,11 +158,20 @@ function ScheduledVisits({ siteId }: { siteId: string }) {
                       <TableCell className="whitespace-nowrap">
                         {formatDate(v.endDateTimeUtc)}
                       </TableCell>
-                      <TableCell className="py-1 text-right">
+                      <TableCell className="whitespace-nowrap py-1 text-right">
                         <Button variant="ghost" size="icon" title={t("visits.editVisit")} asChild>
                           <Link to="/visita-express/$id" params={{ id: v.visitEventId }}>
                             <Pencil className="h-4 w-4" />
                           </Link>
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          title={t("visits.deleteVisit")}
+                          className="text-destructive hover:text-destructive"
+                          onClick={() => setToDelete(v)}
+                        >
+                          <Trash2 className="h-4 w-4" />
                         </Button>
                       </TableCell>
                     </TableRow>
@@ -178,6 +209,30 @@ function ScheduledVisits({ siteId }: { siteId: string }) {
           </>
         )}
       </CardContent>
+
+      <AlertDialog open={Boolean(toDelete)} onOpenChange={(o) => !o && setToDelete(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("visits.confirmDeleteTitle")}</AlertDialogTitle>
+            <AlertDialogDescription>
+              {t("visits.confirmDeleteDesc", { name: toDelete?.visitEventName || "—" })}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={del.isPending}>{t("common.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={del.isPending}
+              onClick={(e) => {
+                e.preventDefault();
+                if (toDelete) del.mutate(toDelete.visitEventId);
+              }}
+            >
+              {del.isPending ? t("common.saving") : t("common.delete")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </Card>
   );
 }

@@ -77,6 +77,7 @@ Sem uso hoje (conferir antes de apagar): `lib/scsaas-client.ts`, `integrations/s
 - O perfil de visita do site tem `pictureSettings.enabled` e `saveInClearId`. Pelo nome, o segundo é o que guarda a foto no ClearID; conferir os dois quando a foto não aparecer
 - Período: o Security Center recebe a validade da identidade, não a da visita. `setVisitorAccessPeriod` leva o período à identidade só quando ela é do tipo Visitor; funcionário reaproveitado pelo e-mail fica como está
 - Check-in e check-out saem de `checkinTimestampUtc` e `checkoutTimestampUtc`; `visitorState` só traz Active/Inactive
+- O ClearID não altera visita com início próximo ou já passado (403 "The event start date is too close"), e o perfil de visita não tem ajuste para isso. Na Visita Express, sem check-in, a alteração cria uma visita nova com os dados alterados e exclui a anterior (`DELETE /api/visits/{id}`); com check-in, a tela pede check-out e visita nova. Visita cancelada ou encerrada não é recriada. A tela Visitas só mostra o erro. A regra está no `VisitForm` (`isClearIdEditLocked`); a API não muda
 - `SiteNotVisitableException`: o site não tem perfil de visita com `plannedVisitAllowed=true`. Há sites de mesmo nome em clientes diferentes (Alphaville na Corteva e na Vylor): conferir a conta antes de mexer no perfil
 
 ## Acesso manual e leitoras

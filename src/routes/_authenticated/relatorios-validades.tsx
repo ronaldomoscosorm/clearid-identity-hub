@@ -71,6 +71,11 @@ function ExpiringValiditiesPage() {
 
   const [daysText, setDaysText] = useState(String(DEFAULT_DAYS));
   const [companySel, setCompanySel] = useState<Set<string>>(new Set());
+  const [siteSel, setSiteSel] = useState<Set<string>>(new Set());
+  // Começa pelo site do topo; trocar o cliente ou o site do topo refaz a seleção.
+  useEffect(() => {
+    setSiteSel(headerSiteId ? new Set([norm(headerSiteId)]) : new Set());
+  }, [headerSiteId, activeProfile]);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
 
   const days = /^\d+$/.test(daysText.trim()) ? Number(daysText) : 0;
@@ -110,18 +115,22 @@ function ExpiringValiditiesPage() {
     () => new Map((sitesQuery.data ?? []).map((s) => [norm(s.siteId), s.name])),
     [sitesQuery.data],
   );
-  // Site do topo, ou os liberados para o usuário com escopo. `null` = sem restrição.
+  const siteOptions = useMemo(
+    () =>
+      allowedSites
+        .slice()
+        .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? "", lang))
+        .map((s) => ({ value: norm(s.siteId), label: s.name ?? s.siteId })),
+    [allowedSites, lang],
+  );
+  // Sites marcados (limitados aos liberados para o usuário com escopo); nenhum marcado =
+  // todos os liberados. `null` = sem restrição.
   const visibleSiteIds = useMemo(() => {
     const allowed = restrictByUser ? new Set(allowedSites.map((s) => norm(s.siteId))) : null;
-    if (!headerSiteId) return allowed;
-    const id = norm(headerSiteId);
-    return !allowed || allowed.has(id) ? new Set([id]) : allowed;
-  }, [restrictByUser, allowedSites, headerSiteId]);
-  const siteLabel =
-    (headerSiteId && visibleSiteIds?.size === 1 && siteNames.get(norm(headerSiteId))) ||
-    (headerSiteId && visibleSiteIds?.has(norm(headerSiteId))
-      ? headerSiteId
-      : t("reportValid.allSites"));
+    if (!siteSel.size) return allowed;
+    const picked = allowed ? [...siteSel].filter((id) => allowed.has(id)) : [...siteSel];
+    return picked.length ? new Set(picked) : allowed;
+  }, [restrictByUser, allowedSites, siteSel]);
 
   // Mutation, e não query: a pesquisa só roda no clique. Como query, ela seria refeita (até
   // milhares de chamadas) a cada foco da janela ou renovação da sessão do Supabase.
@@ -290,7 +299,7 @@ function ExpiringValiditiesPage() {
 
       <Card>
         <CardContent className="space-y-5 pt-6">
-          <div className="grid gap-6 md:grid-cols-[16rem_minmax(0,28rem)]">
+          <div className="grid gap-6 md:grid-cols-[16rem_minmax(0,28rem)_minmax(0,28rem)]">
             <div className="space-y-5">
               <div className="space-y-2">
                 <Label htmlFor="validity-days">{t("reportValid.days")}</Label>
@@ -316,12 +325,6 @@ function ExpiringValiditiesPage() {
                     : t("reportValid.daysInvalid", { max: MAX_DAYS })}
                 </p>
               </div>
-              <div className="space-y-2">
-                <Label>{t("reportValid.site")}</Label>
-                <div className="flex h-9 items-center rounded-md border bg-muted/40 px-3 text-sm">
-                  <span className="truncate">{sitesQuery.isLoading ? "…" : siteLabel}</span>
-                </div>
-              </div>
             </div>
             <CheckList
               label={t("reportValid.companies")}
@@ -333,6 +336,17 @@ function ExpiringValiditiesPage() {
               allLabel={t("reportValid.allCompanies")}
               selectedLabel={(count) => t("reportValid.selected", { count })}
               loading={companiesQuery.isLoading}
+            />
+            <CheckList
+              label={t("reportValid.site")}
+              searchPlaceholder={t("reportPeople.searchSites")}
+              noMatchLabel={t("reportPeople.searchNoMatch")}
+              options={siteOptions}
+              selected={siteSel}
+              onChange={setSiteSel}
+              allLabel={t("reportValid.allSites")}
+              selectedLabel={(count) => t("reportPeople.selected", { count })}
+              loading={sitesQuery.isLoading}
             />
           </div>
           <div className="flex flex-wrap items-center gap-3">
