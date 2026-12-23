@@ -64,6 +64,7 @@ Sem uso hoje (conferir antes de apagar): `lib/scsaas-client.ts`, `integrations/s
 - `argusFetch` envia o cliente em `X-ClearId-Environment` e o site em `siteId` + `X-Site-Id`; `allSites: true` consulta sem site
 - Trocar o cliente limpa o cache do React Query; trocar o site não invalida nada. Toda consulta que depende de cliente ou site leva os dois na `queryKey`, senão a tela mostra dado do contexto anterior
 - Usuário com escopo só vê os sites liberados: filtrar listas com `useUserScope()`
+- Validades a vencer (`relatorios-validades`): o site é uma lista de várias escolhas que começa no site do cabeçalho e volta a ele quando o cliente ou o site do cabeçalho mudam. Nenhum marcado = todos os liberados ao usuário. O filtro vale só para pessoas (validades de empresa não têm site) e é aplicado na tela, sem nova pesquisa
 
 ## Regras de negócio que atravessam telas
 - Site de um acesso (Eventos, Permanência, Evacuação): site da leitora, depois site da área, depois site do cadastro da pessoa. A regra está nas views `access_events_view` e `access_movements_view`
