@@ -85,6 +85,7 @@ Sem uso hoje (conferir antes de apagar): `lib/scsaas-client.ts`, `integrations/s
 - A tela lista só as leitoras liberadas do site do cabeçalho; leitora liberada sem site identificado aparece em todos os sites
 - Quem garante a regra é a função `access_manual_register`: recusa porta não liberada e pessoa de outro tipo, e usa a hora do banco. Mudança na regra vai na função, não só na tela
 - O registro vira evento em `access_events` (`source = 'manual'`, credencial "Acesso manual", `imported_by` = quem registrou) e entra em Eventos; em Permanência e Evacuação, só se a leitora estiver classificada como entrada ou saída
+- Em Eventos, o acesso manual se reconhece pela coluna Credencial ("Acesso manual"); o evento é "Access granted", igual a uma leitura comum. A coluna está na tabela da tela, no CSV/Excel e no Ver JSON, que mostra também `source` e `imported_by`
 - A classificação em Leitoras vale também para os eventos antigos, porque as views a aplicam na consulta. Sugestão oposta à classificação indica leitora trocada: conferir no local antes de mudar
 
 ## Sistemas ao redor

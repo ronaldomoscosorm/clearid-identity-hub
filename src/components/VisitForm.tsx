@@ -100,6 +100,17 @@ function expressVisitName(v: VisitorRow): string {
 const sameId = (a?: string | null, b?: string | null) =>
   !!a && !!b && a.toLowerCase() === b.toLowerCase();
 
+/**
+ * Recusa do ClearID ao alterar visita com início próximo ou já passado. A mensagem cita
+ * também o status atual; com status fora de Approved/WaitingForApprovals (cancelada,
+ * encerrada) a visita não deve ser recriada.
+ */
+function isClearIdEditLocked(message: string): boolean {
+  if (!/start date is too close/i.test(message)) return false;
+  const status = /The status (\w+) is not in/i.exec(message)?.[1];
+  return !status || /^(Approved|WaitingForApprovals)$/i.test(status);
+}
+
 /** Datas do ClearID são UTC e podem vir sem o sufixo de fuso. */
 function parseUtc(value?: string | null): Date | null {
   if (!value) return null;
@@ -116,6 +127,8 @@ type VisitInitial = {
   siteId: string;
   /** Áreas da visita (o ClearID não permite trocá-las depois de criada). */
   locationIds: string[];
+  /** Algum visitante já fez check-in. */
+  checkedIn: boolean;
   start: string;
   end: string;
   requester: Picked | null;
@@ -196,6 +209,7 @@ async function loadVisitInitial(visitEventId: string): Promise<VisitInitial> {
     reason: visit.reason ?? "",
     siteId: visit.siteId ?? "",
     locationIds: (visit.visitEventLocations ?? []).map((l) => l.locationId).filter(Boolean),
+    checkedIn: visitVisitors.some((v) => Boolean(v.checkinTimestampUtc)),
     start: toLocalInput(start),
     end: end ? toLocalInput(end) : defaultEnd(start),
     requester: visit.requesterId ? picked(visit.requesterId) : null,
@@ -541,6 +555,7 @@ export function VisitForm({
 
   const create = useMutation({
     mutationFn: async () => {
+      let recreated = false;
       const warnings: string[] = [];
       const rows = visitors.filter((v) => v.fullName.trim());
       // identityId resolvido por visitante (foto) — reaproveitado no cadastro.
@@ -573,8 +588,32 @@ export function VisitForm({
         }),
       );
 
-      const visit = initial
-        ? await argusApi.updateVisit(initial.visitEventId, {
+      const createVisit = (visitors: typeof builtVisitors, locationIds: string[]) =>
+        argusApi.createVisit({
+          visitEventName: autoName ? expressVisitName(rows[0]) : name.trim(),
+          startDateTimeUtc: toUtcIso(start),
+          endDateTimeUtc: toUtcIso(end),
+          reason: reason.trim(),
+          siteId,
+          // Visita Express: o solicitante é o próprio anfitrião.
+          requesterId: (express ? hosts[0] : requester!).identityId,
+          visitProfileId: profile?.visitProfileId ?? null,
+          ...(express && locationIds.length
+            ? { visitEventLocations: locationIds.map((id) => ({ locationId: id })) }
+            : {}),
+          // "Criar e receber agora" → type=Planned + check-in + credencial.
+          // "Apenas agendar" → sem type: só cria (sem check-in, sem credencial).
+          ...(mode === "now" ? { type: "Planned" } : {}),
+          hosts: hosts.map((h) => ({ identityId: h.identityId })),
+          visitors,
+        });
+
+      let visit: Awaited<ReturnType<typeof argusApi.createVisit>>;
+      if (!initial) {
+        visit = await createVisit(builtVisitors, locationId ? [locationId] : []);
+      } else {
+        try {
+          visit = await argusApi.updateVisit(initial.visitEventId, {
             visitEventName: autoName ? expressVisitName(rows[0]) : name.trim(),
             startDateTimeUtc: toUtcIso(start),
             endDateTimeUtc: toUtcIso(end),
@@ -582,23 +621,30 @@ export function VisitForm({
             hosts: hosts.map((h) => ({ identityId: h.identityId })),
             visitors: builtVisitors,
             eTag: initial.eTag,
-          })
-        : await argusApi.createVisit({
-            visitEventName: autoName ? expressVisitName(rows[0]) : name.trim(),
-            startDateTimeUtc: toUtcIso(start),
-            endDateTimeUtc: toUtcIso(end),
-            reason: reason.trim(),
-            siteId,
-            // Visita Express: o solicitante é o próprio anfitrião.
-            requesterId: (express ? hosts[0] : requester!).identityId,
-            visitProfileId: profile?.visitProfileId ?? null,
-            ...(express && locationId ? { visitEventLocations: [{ locationId }] } : {}),
-            // "Criar e receber agora" → type=Planned + check-in + credencial.
-            // "Apenas agendar" → sem type: só cria (sem check-in, sem credencial).
-            ...(mode === "now" ? { type: "Planned" } : {}),
-            hosts: hosts.map((h) => ({ identityId: h.identityId })),
-            visitors: builtVisitors,
           });
+        } catch (e) {
+          // O ClearID não altera visita com início próximo ou já passado. Na Visita Express,
+          // sem check-in, a alteração vira uma visita nova e a anterior é cancelada.
+          if (!express || !isClearIdEditLocked((e as Error).message)) throw e;
+          if (initial.checkedIn) throw new Error(t("visits.editLockedCheckedIn"));
+          visit = await createVisit(
+            builtVisitors.map(({ visitorId: _v, registrationCode: _r, ...rest }) => rest),
+            initial.locationIds,
+          );
+          recreated = true;
+          try {
+            await argusApi.decideVisit(
+              initial.visitEventId,
+              "cancel",
+              t("visits.recreatedComment"),
+            );
+          } catch (err) {
+            toast.warning(t("visits.cancelOldFailed", { message: (err as Error).message }), {
+              duration: 12000,
+            });
+          }
+        }
+      }
 
       const periodIds = rows.map((v, idx) => identityIds[idx] ?? v.registeredIdentityId);
       await applyVisitPeriod([...new Set(periodIds.filter((id): id is string => Boolean(id)))]);
@@ -635,7 +681,7 @@ export function VisitForm({
         });
       }
 
-      if (mode === "schedule") return { visit, visitors: [] as VisitVisitor[] };
+      if (mode === "schedule") return { visit, visitors: [] as VisitVisitor[], recreated };
 
       // Fluxo A: busca os visitorId gerados e faz o check-in em lote.
       const vs = await argusApi.listVisitVisitors(visit.visitEventId);
@@ -643,11 +689,11 @@ export function VisitForm({
       if (ids.length) await argusApi.checkInVisitors(visit.visitEventId, ids);
       // Relê para trazer o identityId/estado já atualizados (necessário p/ credencial).
       const after = await argusApi.listVisitVisitors(visit.visitEventId);
-      return { visit, visitors: after };
+      return { visit, visitors: after, recreated };
     },
-    onSuccess: ({ visitors: vs }) => {
+    onSuccess: ({ visitors: vs, recreated }) => {
       if (initial) {
-        toast.success(t("visits.updated"));
+        toast.success(t(recreated ? "visits.recreated" : "visits.updated"));
         qc.invalidateQueries({ queryKey: ["visits"] });
         qc.invalidateQueries({ queryKey: ["visit-visitors", initial.visitEventId] });
         qc.removeQueries({ queryKey: ["visit-edit", initial.visitEventId] });
