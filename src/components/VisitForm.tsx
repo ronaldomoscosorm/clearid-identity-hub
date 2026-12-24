@@ -688,6 +688,20 @@ export function VisitForm({
         });
       }
 
+      // Visita Express nova: check-in logo ao agendar. Falha no check-in não desfaz a visita.
+      if (express && !initial) {
+        try {
+          const vs = await argusApi.listVisitVisitors(visit.visitEventId);
+          const ids = vs.map((v) => v.visitorId).filter(Boolean);
+          if (ids.length) await argusApi.checkInVisitors(visit.visitEventId, ids);
+          return { visit, visitors: vs, recreated };
+        } catch (e) {
+          toast.warning(t("visits.expressCheckInFailed", { message: (e as Error).message }), {
+            duration: 12000,
+          });
+        }
+      }
+
       if (mode === "schedule") return { visit, visitors: [] as VisitVisitor[], recreated };
 
       // Fluxo A: busca os visitorId gerados e faz o check-in em lote.
@@ -709,7 +723,9 @@ export function VisitForm({
       }
       if (express) {
         // Fica na tela, pronta para a próxima visita (mantém motivo, site e área).
-        toast.success(t("visits.createdScheduled"));
+        toast.success(
+          vs.length ? t("visits.createdCheckedIn", { n: vs.length }) : t("visits.createdScheduled"),
+        );
         qc.invalidateQueries({ queryKey: ["visits"] });
         setHosts([]);
         setVisitors([{ ...EMPTY_VISITOR }]);
