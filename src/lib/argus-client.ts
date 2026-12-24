@@ -1477,10 +1477,11 @@ function utcMillis(value: unknown): number | null {
   return Number.isNaN(ms) ? null : ms;
 }
 
-/** PUT completo da identidade atual, trocando só os campos de systemData informados. */
+/** PUT completo da identidade atual, trocando só os campos de systemData e companyData informados. */
 function putIdentitySystemData(
   current: ClearIdIdentity,
   patch: Record<string, unknown>,
+  companyPatch?: Record<string, unknown>,
 ): Promise<ClearIdIdentity> {
   const payload = normalizeUpdateIdentityPayload(
     {
@@ -1493,7 +1494,9 @@ function putIdentitySystemData(
       middleName: current.middleName ?? undefined,
       displayName: current.displayName ?? undefined,
       privateData: current.privateData ?? undefined,
-      companyData: current.companyData ?? undefined,
+      companyData: companyPatch
+        ? { ...(current.companyData ?? {}), ...companyPatch }
+        : (current.companyData ?? undefined),
       systemData: { ...(current.systemData ?? {}), ...patch },
     },
     { requireWorkerType: false },
@@ -2213,12 +2216,14 @@ export const argusApi = {
    * Visitor: um funcionário reaproveitado pelo e-mail perderia o acesso normal
    * ao fim da visita. Período vigente de outra visita é ampliado, não trocado;
    * `previous` é o período anterior da visita em edição, que pode ser trocado.
+   * `companyName` (empresa digitada na visita) vai para companyData.companyName.
    * Devolve true quando a identidade foi alterada.
    */
   setVisitorAccessPeriod: async (
     id: string,
     period: AccessPeriod,
     previous?: AccessPeriod,
+    companyName?: string | null,
   ): Promise<boolean> => {
     const current = await argusApi.getIdentity(id);
     if ((current.identityType ?? "").toLowerCase() !== "visitor") return false;
@@ -2235,12 +2240,18 @@ export const argusApi = {
       start = Math.min(start, from ?? start);
       end = Math.max(end, to);
     }
-    if (from === start && to === end) return false;
+    const company = companyName?.trim();
+    const companyChanged = Boolean(company) && current.companyData?.companyName !== company;
+    if (from === start && to === end && !companyChanged) return false;
 
-    await putIdentitySystemData(current, {
-      activationDateUtc: new Date(start).toISOString(),
-      expirationDateUtc: new Date(end).toISOString(),
-    });
+    await putIdentitySystemData(
+      current,
+      {
+        activationDateUtc: new Date(start).toISOString(),
+        expirationDateUtc: new Date(end).toISOString(),
+      },
+      companyChanged ? { companyName: company } : undefined,
+    );
     return true;
   },
 

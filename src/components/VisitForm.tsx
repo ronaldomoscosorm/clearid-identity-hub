@@ -18,6 +18,7 @@ import { useUserScope } from "@/lib/user-scope";
 import { CredentialsDialog } from "@/components/CredentialsDialog";
 import { SearchIcon, Searching } from "@/components/Searching";
 import { PhotoCapture } from "@/components/PhotoCapture";
+import { IdentityThumb } from "@/components/IdentityThumb";
 import { dateLocale, useT } from "@/lib/i18n";
 import { DateTimeField } from "@/components/DateTimeField";
 import { Button } from "@/components/ui/button";
@@ -494,7 +495,8 @@ export function VisitForm({
   // reaproveitamos por e-mail) uma identidade e subimos a foto nela; o visitante
   // fica vinculado a essa identidade (identityId). Devolve o id ou null.
   const resolveVisitorIdentity = async (v: VisitorRow): Promise<string | null> => {
-    if (!v.photo) return null;
+    const companyName = v.companyName.trim();
+    if (!v.photo && !companyName) return null;
     const email = v.email.trim();
     const existing = email ? await argusApi.findIdentitiesByEmail(email) : [];
     let id: string;
@@ -512,10 +514,11 @@ export function VisitForm({
         workerTypeCode: "Terceiros", // visitante
         siteId,
         systemData: { activationDateUtc: toUtcIso(start), expirationDateUtc: toUtcIso(end) },
+        ...(companyName ? { companyData: { companyName } } : {}),
       });
       id = created.identityId;
     }
-    await argusApi.uploadIdentityPicture(id, v.photo);
+    if (v.photo) await argusApi.uploadIdentityPicture(id, v.photo);
     // Sincroniza a identidade do visitante (best-effort; não bloqueia a visita).
     try {
       await argusApi.synchronizeIdentities([id], siteId);
@@ -526,13 +529,13 @@ export function VisitForm({
   };
 
   // O Security Center recebe a validade do titular pela identidade, não pela visita.
-  const applyVisitPeriod = async (ids: string[]) => {
+  const applyVisitPeriod = async (ids: string[], companyById: Map<string, string>) => {
     const period = { startUtc: toUtcIso(start), endUtc: toUtcIso(end) };
     const previous = initial
       ? { startUtc: toUtcIso(initial.start), endUtc: toUtcIso(initial.end) }
       : undefined;
     const results = await Promise.allSettled(
-      ids.map((id) => argusApi.setVisitorAccessPeriod(id, period, previous)),
+      ids.map((id) => argusApi.setVisitorAccessPeriod(id, period, previous, companyById.get(id))),
     );
     const errors = results.flatMap((r) =>
       r.status === "rejected" ? [(r.reason as Error).message] : [],
@@ -566,7 +569,7 @@ export function VisitForm({
           // com a identidade dele, que é onde está a foto.
           let identityId: string | null =
             v.identityId ?? (v.visitorId ? null : v.registeredIdentityId) ?? null;
-          if (v.photo) {
+          if (v.photo || (!identityId && v.companyName.trim())) {
             try {
               identityId = await resolveVisitorIdentity(v);
             } catch (e) {
@@ -643,7 +646,15 @@ export function VisitForm({
       }
 
       const periodIds = rows.map((v, idx) => identityIds[idx] ?? v.registeredIdentityId);
-      await applyVisitPeriod([...new Set(periodIds.filter((id): id is string => Boolean(id)))]);
+      const companyById = new Map<string, string>();
+      rows.forEach((v, idx) => {
+        const id = periodIds[idx];
+        if (id && v.companyName.trim()) companyById.set(id, v.companyName.trim());
+      });
+      await applyVisitPeriod(
+        [...new Set(periodIds.filter((id): id is string => Boolean(id)))],
+        companyById,
+      );
 
       // Cadastro do sistema: grava/atualiza os visitantes para pesquisas futuras.
       // Falha aqui não desfaz a visita já gravada no ClearID — só avisa.
@@ -1082,6 +1093,15 @@ export function VisitForm({
                 </Button>
               </div>
               {/* Visitante já existente na visita não troca de foto por aqui. */}
+              {v.visitorId &&
+                (v.identityId ? (
+                  <div className="flex items-start gap-4">
+                    <IdentityThumb identityId={v.identityId} className="h-32 w-32" />
+                    <p className="text-sm font-medium">{t("visits.registeredPhoto")}</p>
+                  </div>
+                ) : (
+                  <p className="text-xs text-muted-foreground">{t("visits.noRegisteredPhoto")}</p>
+                ))}
               {linkVisitor && !v.visitorId && (
                 <>
                   <PhotoCapture
