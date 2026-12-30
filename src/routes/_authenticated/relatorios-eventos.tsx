@@ -24,6 +24,7 @@ import { useAreaSitesSync } from "@/lib/access-area-sites";
 import { CheckList } from "@/components/CheckList";
 import { DateTimeField } from "@/components/DateTimeField";
 import { normalizeForSearch } from "@/lib/text-search";
+import { pickLang } from "@/lib/custom-fields";
 import { SearchIcon } from "@/components/Searching";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -108,6 +109,7 @@ interface EventFilters {
   areas: string[];
   sites: string[];
   events: string[];
+  workerTypes: string[];
   name?: string;
   identityId?: string;
   externalId?: string;
@@ -175,6 +177,7 @@ function filteredQuery(profile: string, f: EventFilters, columns: string, withCo
   if (f.areas.length) q = q.in("area_name", f.areas);
   if (f.sites.length) q = q.in("site_name", f.sites);
   if (f.events.length) q = q.in("event_name", f.events);
+  if (f.workerTypes.length) q = q.in("worker_type", f.workerTypes);
   if (f.name) q = q.ilike("full_name_search", likeTerm(normalizeForSearch(f.name)));
   if (f.identityId) q = q.eq("identity_id", f.identityId);
   if (f.externalId) q = q.ilike("external_id", likeTerm(f.externalId));
@@ -258,6 +261,7 @@ function AccessEventsReportPage() {
   const [siteSel, setSiteSel] = useState<string>(ALL);
   const [areaSel, setAreaSel] = useState<Set<string>>(new Set());
   const [eventSel, setEventSel] = useState<string>(ALL);
+  const [workerTypeSel, setWorkerTypeSel] = useState<Set<string>>(new Set());
   const [sort, setSort] = useState<EventSort>(DEFAULT_SORT);
   const [identity, setIdentity] = useState("");
   const [identityId, setIdentityId] = useState("");
@@ -299,6 +303,21 @@ function AccessEventsReportPage() {
       if (error) throw new Error(error.message);
       return data ?? [];
     },
+    staleTime: 5 * 60 * 1000,
+  });
+  const workerTypesQuery = useQuery({
+    queryKey: ["worker-types", activeProfile],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("worker_types")
+        .select("name, name_i18n")
+        .eq("is_active", true)
+        .eq("profile", activeProfile)
+        .order("display_index", { ascending: true, nullsFirst: false });
+      if (error) throw new Error(error.message);
+      return data ?? [];
+    },
+    enabled: Boolean(activeProfile),
     staleTime: 5 * 60 * 1000,
   });
 
@@ -385,10 +404,21 @@ function AccessEventsReportPage() {
     [eventTypesQuery.data],
   );
 
+  // A view grava o nome do tipo (worker_types.name); o rótulo segue o idioma da tela.
+  const workerTypeOptions = useMemo(
+    () =>
+      (workerTypesQuery.data ?? []).map((w) => ({
+        value: w.name,
+        label: pickLang(w.name_i18n, lang) || w.name,
+      })),
+    [workerTypesQuery.data, lang],
+  );
+
   useEffect(() => {
     setSiteSel(ALL);
     setAreaSel(new Set());
     setEventSel(ALL);
+    setWorkerTypeSel(new Set());
     setResult(null);
     setFilters(null);
   }, [activeProfile]);
@@ -412,6 +442,7 @@ function AccessEventsReportPage() {
       areas: [...areaSel],
       sites: siteSel === ALL ? [] : [siteSel],
       events: eventSel === ALL ? [] : [eventSel],
+      workerTypes: [...workerTypeSel],
       name: identity.trim() || undefined,
       identityId: id.toLowerCase() || undefined,
       externalId: externalId.trim() || undefined,
@@ -642,6 +673,19 @@ function AccessEventsReportPage() {
               </SelectContent>
             </Select>
           </div>
+          <div className="md:w-1/2">
+            <CheckList
+              label={t("reportEvents.workerTypes")}
+              searchPlaceholder={t("reportEvents.searchWorkerTypes")}
+              noMatchLabel={t("reportEvents.noMatch")}
+              options={workerTypeOptions}
+              selected={workerTypeSel}
+              onChange={setWorkerTypeSel}
+              allLabel={t("reportEvents.all")}
+              selectedLabel={selectedLabel}
+              loading={workerTypesQuery.isLoading}
+            />
+          </div>
           {clearIdFallback && !areasLoading && (
             <p className="flex items-center gap-2 text-sm text-amber-700 dark:text-amber-400">
               <AlertTriangle className="h-4 w-4" />
@@ -654,11 +698,13 @@ function AccessEventsReportPage() {
               {t("reports.areaSitesFailed")}
             </p>
           )}
-          {(catalogQuery.isError || eventTypesQuery.isError) && (
+          {(catalogQuery.isError || eventTypesQuery.isError || workerTypesQuery.isError) && (
             <p className="flex items-center gap-2 text-sm text-destructive">
               <AlertTriangle className="h-4 w-4" />
               {t("reportEvents.catalogError", {
-                error: errorMessage(catalogQuery.error ?? eventTypesQuery.error),
+                error: errorMessage(
+                  catalogQuery.error ?? eventTypesQuery.error ?? workerTypesQuery.error,
+                ),
               })}
             </p>
           )}
